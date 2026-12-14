@@ -729,20 +729,27 @@ function trashCard() {
     <p class="hint" style="margin-top:8px">${esc(`Det som tas bort ligger här i ${TRASH_DAYS} dagar, så att det går att få tillbaka. Sedan raderas det för gott.${t.length && !isOwner() ? ` Bilar kan bara hushållets ägare, ${memberName(ownerUid())}, återställa.` : ""}`)}</p>
   </div>`;
 }
-// Raden med bilarna (tryck för att byta) och Lägg till bil. Samma på Översikt och Bilen.
-function carChips(c, add = true) {
-  return `<div class="car-chips" role="group" aria-label="Välj bil">
-    ${S.cars.map((x) => `<button type="button" data-act="pick-car" data-id="${esc(x.id)}" aria-pressed="${x.id === c.id}">${icon(carLocked(x) ? "lock" : "car", 16)}${esc(carName(x))}</button>`).join("")}
-    ${add ? `<button type="button" class="add" data-act="add-car">${icon("plus", 16)}Lägg till bil</button>` : ""}
+// Bilväljaren: bilens namn ovanför rubriken på sidorna som gäller en bil (Översikt, Logg, Ekonomi, Bilen, Resor).
+// Ett tryck visar en liten meny med bilarna och Lägg till bil. Med en bil syns ingen pil, men menyn finns ändå.
+const CAR_VIEWS = ["oversikt", "logg", "ekonomi", "bilen", "resor"];
+function carPicker() {
+  const c = car();
+  if (!c) return "";
+  const many = S.cars.length > 1;
+  return `<div class="carpick-wrap${S.carDd ? " open" : ""}">
+    <button type="button" class="carpick" data-act="car-menu" aria-haspopup="menu" aria-expanded="${!!S.carDd}" aria-label="Bil: ${esc(carName(c))}. Byt bil eller lägg till en">${icon(carLocked(c) ? "lock" : "car", 16)}<span data-notr>${esc(carName(c))}</span>${many ? icon("down", 14) : ""}</button>
+    ${S.carDd ? `<div class="dd-backdrop" aria-hidden="true"></div><div class="dd-menu carpick-pop" role="menu">
+      ${S.cars.map((x) => `<button type="button" class="dd-item" role="menuitemradio" data-act="pick-car" data-id="${esc(x.id)}" aria-checked="${x.id === c.id}">${icon(carLocked(x) ? "lock" : "car", 18)}<span data-notr>${esc(carName(x))}</span>${x.id === c.id ? icon("tick", 16) : ""}</button>`).join("")}
+      <div class="set-pop-sep"></div>
+      <button type="button" class="dd-item carpick-add" role="menuitem" data-act="add-car">${icon("plus", 18)}<span>Lägg till bil</span></button>
+    </div>` : ""}
   </div>`;
 }
+function carChips() { return ""; }
 function viewLocked() {
   const c = car(), a = S.cars.find((x) => x.id === activeCarId());
   const next = activeCarNext();
   return `${headerMain()}
-  <div class="car-chips" role="group" aria-label="Välj bil">
-    ${S.cars.map((x) => `<button type="button" data-act="pick-car" data-id="${esc(x.id)}" aria-pressed="${x.id === c.id}">${icon(carLocked(x) ? "lock" : "car", 16)}${esc(carName(x))}</button>`).join("")}
-  </div>
   <article class="card locked-car">
     <span class="lc-ic">${icon("lock", 28)}</span>
     <h2>${esc(`${carName(c)} är låst`)}</h2>
@@ -3350,7 +3357,7 @@ function headerMain() {
   const dateTxt = `${["Söndag", "Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"][d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   const n = unseenFromOthers().length;
   return `<header class="top">
-    <div class="hello"><small>${dateTxt}</small><h1><span class="hi-mobile">Hej ${esc(myName())}</span><span class="hi-desk">Översikt</span></h1></div>
+    <div class="hello">${carPicker() || `<small>${dateTxt}</small>`}<h1><span class="hi-mobile">Hej ${esc(myName())}</span><span class="hi-desk">Översikt</span></h1></div>
     ${topActions()}
   </header>`;
 }
@@ -3384,7 +3391,7 @@ function subHeader(small, title, back = false, deskTitle = null) {
   const toName = { oversikt: "översikten", logg: "loggen", ekonomi: "ekonomin", bilen: "bilen" }[to] || "översikten";
   return `<header class="top${back ? " has-back" : ""}">
     ${back ? `<button class="icon-btn back-btn" type="button" data-go="${to}" aria-label="Tillbaka till ${toName}">${icon("back", 18)}</button>` : ""}
-    <div class="hello"><small>${esc(small)}</small><h1>${deskTitle ? `<span class="hi-mobile">${esc(title)}</span><span class="hi-desk">${esc(deskTitle)}</span>` : esc(title)}</h1></div>
+    <div class="hello">${CAR_VIEWS.includes(S.view) && carPicker() ? carPicker() : `<small>${esc(small)}</small>`}<h1>${deskTitle ? `<span class="hi-mobile">${esc(title)}</span><span class="hi-desk">${esc(deskTitle)}</span>` : esc(title)}</h1></div>
     ${topActions()}
   </header>`;
 }
@@ -5150,7 +5157,7 @@ function viewCar() {
     return `<button class="dl as-btn" type="button" data-act="tire-sheet" data-k="${k}"><div class="dl-ic">${icon("tire", 20)}</div><div><div class="dl-t">${k === "sommar" ? "Sommardäck" : "Vinterdäck"}${on ? " · sitter på" : ""}</div><div class="dl-s">${esc(sub || "Inga uppgifter")}</div>${meter}</div>${pill}</button>`;
   }).join("");
   const tireMissing = ["sommar", "vinter"].some((k) => { const t = (c.tires || []).find((x) => x.kind === k) || {}; return !tireDot(t.year) && num(t.depth) == null; });
-  return arrangeCards(`${subHeader([c.year, c.fuel].filter(Boolean).join(" · "), carName(c), false, "Bilen")}
+  return arrangeCards(`${subHeader([c.year, c.fuel].filter(Boolean).join(" · "), "Bilen")}
     ${carChips(c)}
     <!--card:upp--><div class="card"><h2>Uppgifter <button class="link" type="button" data-act="edit-car" data-section="basic,more,photo,dates">Ändra</button></h2>
       <dl class="detail-list">
@@ -5984,8 +5991,9 @@ const clock = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${p
 document.addEventListener("click", (ev) => {
   if (S.logDd && !ev.target.closest?.(".dd-wrap")) { S.logDd = false; render(); }
   if (S.setDd && (!ev.target.closest?.(".set-pop-wrap") || ev.target.classList?.contains("dd-backdrop"))) { S.setDd = false; render(); }
+  if (S.carDd && (!ev.target.closest?.(".carpick-wrap") || ev.target.classList?.contains("dd-backdrop"))) { S.carDd = false; render(); }
 }, true);
-document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && (S.logDd || S.setDd)) { S.logDd = false; S.setDd = false; render(); } });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && (S.logDd || S.setDd || S.carDd)) { S.logDd = false; S.setDd = false; S.carDd = false; render(); } });
 
 // Svep en resa att gå igenom: höger blir Tjänst, vänster Privat. Ett kort svep glider tillbaka.
 (() => {
@@ -8903,7 +8911,7 @@ function readCarForm(form) {
 
 function setView(v) {
   if (arranging) exitArrange(true);
-  S.setDd = false;
+  S.setDd = false; S.carDd = false;
   rememberPrev(v);
   S.view = v;
   if (location.hash !== "#" + v) history.replaceState(history.state, "", "#" + v);
@@ -9554,7 +9562,8 @@ const ACTIONS = {
   "log-group"(el) { const g = el.dataset.g; S.filter = g === "alla" ? "alla" : `g:${g}`; logOpt().types = []; render(); },
   "log-dd"() { S.logDd = !S.logDd; render(); },
   // Kugghjulet: en liten meny med inställningarnas delar. På datorn (sidomenyn) finns ingen sådan knapp.
-  "set-menu"() { S.setDd = !S.setDd; S.logDd = false; render(); },
+  "set-menu"() { S.setDd = !S.setDd; S.logDd = false; S.carDd = false; render(); },
+  "car-menu"() { S.carDd = !S.carDd; S.setDd = false; S.logDd = false; render(); },
   "log-pick"(el) { S.filter = el.dataset.f; logOpt().types = []; S.logDd = false; render(); },
   // Kryssrutan: lägg till eller ta bort en typ, och låt listan vara öppen så att man kan välja flera.
   "log-check"(el) {
@@ -9984,6 +9993,7 @@ const ACTIONS = {
     el.disabled = false;
   },
   "add-car"() {
+    if (S.carDd) { S.carDd = false; render(); }
     if (caps() && S.cars.length >= caps().cars) return limitSheet("cars");
     carSheet(false);
   },
@@ -10074,7 +10084,7 @@ const ACTIONS = {
     $("#item-rows").innerHTML = fresh.map(itemRowHtml).join("");
     showToast("Standardpunkterna är inlagda. Tryck Spara för att behålla dem.");
   },
-  "pick-car"(el) { S.carId = el.dataset.id; S.lockSeen = S.carId; if (!carLocked(car())) pref.set("car", S.carId); render(); },
+  "pick-car"(el) { S.carDd = false; S.carId = el.dataset.id; S.lockSeen = S.carId; if (!carLocked(car())) pref.set("car", S.carId); render(); },
   "active-car-tip"() { pref.set("activeCarTip." + S.hid, 1); render(); },
   async "set-active-car"(el) {
     const c = S.cars.find((x) => x.id === el.dataset.id);
@@ -11308,7 +11318,7 @@ window.addEventListener("popstate", () => {
 });
 window.addEventListener("hashchange", () => {
   const v = location.hash.slice(1);
-  if (v && v !== S.view) { rememberPrev(v); S.view = v; S.setDd = false; S.logDd = false; render(); }
+  if (v && v !== S.view) { rememberPrev(v); S.view = v; S.setDd = false; S.logDd = false; S.carDd = false; render(); }
 });
 
 applyTheme();

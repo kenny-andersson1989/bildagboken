@@ -2083,6 +2083,7 @@ export const EN = {
 
 // Mönster för texter med siffror, som "var 2 000 km eller 1 år" och "för 3 dagar sedan".
 export const EN_RULES = [
+  [/^Bil: (.+)\. Byt bil eller lägg till en$/, "Car: $1. Switch car or add one"],
   [/^(.+) · papperskorg$/, "$1 · trash"],
   [/^(.+) · (\d+) personer$/, "$1 · $2 people"],
   [/^(.+) · 1 person$/, "$1 · 1 person"],
