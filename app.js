@@ -3357,7 +3357,15 @@ function topActions() {
   const n = unseenFromOthers().length;
   // Den sida man är inne på (Aviseringar eller Inställningar) är markerad.
   const on = (v) => (S.view === v ? ` aria-current="page"` : "");
+  // Resor (körjournalen) ligger här uppe på mobilen, bredvid Glenn, så att plusknappen hamnar i mitten av menyn längst ner.
+  // Siffran visar automatiska resor som väntar på att märkas som privat eller tjänst. Utan Plus visas en Plus-markering.
+  const tripsLocked = !tripsOn() && plusOnSale();
+  const review = tripsOn() ? toReview().length : 0;
+  const tripsBtn = S.hid && (tripsOn() || tripsLocked)
+    ? `<button class="icon-btn trips-btn" type="button" data-go="resor"${on("resor")} aria-label="Resor${review ? `, ${review} att gå igenom` : tripsLocked ? ", ingår i Plus" : ""}">${icon("route")}${review ? `<span class="badge">${review > 9 ? "9+" : review}</span>` : tripsLocked ? `<span class="badge badge-plus">+</span>` : ""}</button>`
+    : "";
   return `<div class="top-actions">
+      ${tripsBtn}
       ${chatOn() || plusOnSale() ? `<button class="icon-btn ai-btn glenn-btn" type="button" data-act="chat" aria-label="Fråga Glenn">${glennFig(`<img class="glenn-av" src="${glennSrc("base")}" alt="" width="44" height="44">`, false, "gfig-av gfig-btn")}</button>` : ""}
       <button class="icon-btn" type="button" data-go="aviseringar"${on("aviseringar")} aria-label="Aviseringar${n ? `, ${n} nya` : ""}">${icon("bell")}${n ? `<span class="badge">${n > 9 ? "9+" : n}</span>` : ""}</button>
       <button class="icon-btn" type="button" data-go="installningar"${on("installningar")} aria-label="Inställningar">${icon("gear")}</button>
