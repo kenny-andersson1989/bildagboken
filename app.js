@@ -2322,7 +2322,7 @@ function render() {
   if (!car()) S.carId = S.cars.find((c) => c.id === pref.get("car"))?.id || S.cars[0].id;
   const views = { oversikt: viewOverview, logg: viewLog, ekonomi: viewEconomy, bilen: viewCar, resor: viewTrips, aviseringar: viewNotifications, installningar: viewSettings, admin: viewAdmin };
   // Inställningarnas undersidor: #installningar/tema och så vidare.
-  if (S.view.startsWith("installningar/")) { const sec = S.view.split("/")[1]; if (setSections().some((x) => x.k === sec)) views[S.view] = () => viewSettings(sec); else S.view = "installningar"; }
+  if (S.view.startsWith("installningar/")) { const old = { sprak: "tema", uppgifter: "konto", papperskorg: "konto" }[S.view.split("/")[1]]; if (old) S.view = `installningar/${old}`; const sec = S.view.split("/")[1]; if (setSections().some((x) => x.k === sec)) views[S.view] = () => viewSettings(sec); else S.view = "installningar"; }
   if (S.view === "resor" && !tripsVisible()) S.view = "oversikt";
   // En låst bil visas bara om man själv har valt den. Annars hoppar appen till bilen som fungerar.
   if (carLocked(car()) && S.lockSeen !== S.carId) S.carId = activeCarId();
@@ -5221,18 +5221,14 @@ function viewNotifications() {
 // Inställningarna i delar. Kugghjulet uppe till höger visar dem som en meny, och varje del är en egen sida
 // (#installningar/tema …). På datorn, och på #installningar utan del, visas en lista med delarna.
 function setSections() {
-  const hasTrash = (S.trash || []).length || (S.trashEntries || []).length;
   return [
     { k: "hushall", t: "Hushåll", ic: "users", g: 1 },
     plusOnSale() ? { k: "plus", t: "Bildagboken Plus", ic: "spark", g: 1 } : null,
     { k: "notiser", t: "Notiser", ic: "bell", g: 2 },
-    { k: "tema", t: "Tema", ic: "palette", g: 2 },
-    { k: "sprak", t: "Språk", ic: "languages", g: 2 },
+    { k: "tema", t: "Tema och språk", ic: "palette", g: 2 },
     { k: "sidor", t: "Anpassa sidorna", ic: "layout", g: 2 },
     { k: "genvagar", t: "Genvägar", ic: "zap", g: 2 },
-    { k: "uppgifter", t: "Dina uppgifter", ic: "shield", g: 3 },
-    hasTrash ? { k: "papperskorg", t: "Papperskorg", ic: "trash", g: 3 } : null,
-    { k: "konto", t: "Konto", ic: "user", g: 3 },
+    { k: "konto", t: "Konto och data", ic: "user", g: 3 },
     isAdmin() ? { k: "admin", t: "Admin", ic: "lock", g: 4 } : null,
   ].filter(Boolean);
 }
@@ -5241,13 +5237,10 @@ function setSectionNow(k) {
   if (k === "hushall") { const n = (S.house?.members || []).length; return `${S.house?.name || "Hushållet"} · ${n === 1 ? "1 person" : `${n} personer`}`; }
   if (k === "plus") return hasPlus() ? plusUntilText() : "Ingår inte";
   if (k === "notiser") return pushOn() ? "Påslagna" : "Inte påslagna";
-  if (k === "tema") { const c = COLORS[themePrefs().color]; return c?.garage ? c.name : `${c?.name || ""} · ${String(MODES[themePrefs().mode] || "").toLowerCase()}`; }
-  if (k === "sprak") return LANG === "en" ? "English" : "Svenska";
+  if (k === "tema") { const c = COLORS[themePrefs().color]; return `${c?.garage ? c.name : `${c?.name || ""} · ${String(MODES[themePrefs().mode] || "").toLowerCase()}`} · ${LANG === "en" ? "English" : "Svenska"}`; }
   if (k === "sidor") return "Ordning och kort på sidorna";
   if (k === "genvagar") return "Logga med ett tryck från hemskärmen";
-  if (k === "uppgifter") return "Ladda ner loggen, integritet";
-  if (k === "papperskorg") return "Borttaget de senaste 30 dagarna";
-  if (k === "konto") return S.user?.email || "";
+  if (k === "konto") return `${S.user?.email || ""}${(S.trash || []).length || (S.trashEntries || []).length ? " · papperskorg" : ""}`;
   if (k === "admin") return "Testläge och användare";
   return "";
 }
@@ -5296,6 +5289,14 @@ function viewSettings(sec = "") {
           ${!NATIVE && /iphone|ipad/i.test(navigator.userAgent) && !(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) ? `<p class="hint" style="margin-top:10px">På iPhone fungerar notiser bara när appen är tillagd på hemskärmen och öppnad därifrån.</p>` : ""}`}
     </div>
 `,
+    // Tema och språk på samma sida, och kontot med dina uppgifter och papperskorgen (syns när något är borttaget).
+    tema: () => pages0.tema() + pages0.sprak(),
+    sidor: () => cardsSettingsCard(S.cardsView || "oversikt"),
+    genvagar: () => shortcutsCard(),
+    konto: () => pages0.konto() + pages0.uppgifter() + trashCard() + footer,
+    admin: () => pages0.admin(),
+  };
+  const pages0 = {
     tema: () => `    <div class="card">
       <p class="label" style="margin:0 0 8px">Ljust eller mörkt</p>
       <div class="seg" role="group" aria-label="Ljust eller mörkt">
@@ -5317,8 +5318,7 @@ function viewSettings(sec = "") {
       </div>
     </div>
 `,
-    sidor: () => cardsSettingsCard(S.cardsView || "oversikt"),
-    genvagar: () => shortcutsCard(),
+
     uppgifter: () => `    <div class="card">
       <h2>Dina uppgifter</h2>
       <p class="muted"><b>Loggen</b> som kalkylark, med bokade tider, för Excel eller Numbers. Bra att ha med vid försäljning av bilen.</p>
@@ -5327,7 +5327,6 @@ function viewSettings(sec = "") {
       <div class="ask"><a class="link" href="${LANG === "en" ? "privacy.html" : "integritet.html"}" target="_blank" rel="noopener">Så hanteras dina uppgifter</a></div>
     </div>
 `,
-    papperskorg: () => trashCard(),
     konto: () => `    <div class="card">
       <h2>Konto</h2>
       <p class="muted">Inloggad som ${esc(S.user.email || "")}</p>
@@ -5340,7 +5339,7 @@ function viewSettings(sec = "") {
       <div class="ask"><button class="btn ghost block" type="button" data-act="logout">Logga ut</button></div>
       <div class="ask"><button class="link danger" type="button" data-act="delete-account">Radera mitt konto</button></div>
     </div>
-    ${footer}`,
+`,
     admin: () => `    ${isAdmin() ? `<div class="card"><h2>Testläge</h2><p class="muted">Visa appen som en vanlig användare ser den. Gäller bara på den här enheten, och inget ändras för andra.</p>
       <div class="checks" role="radiogroup" aria-label="Visa appen som" style="margin-top:12px">${[["", "Som vanligt"], ["free", "Gratis"], ["plus", "Plus"]].map(([k, l]) => `<label class="check"><input type="radio" name="testMode" value="${k}" data-act="test-mode"${testMode() === k ? " checked" : ""}> ${l}</label>`).join("")}</div>
       <p class="hint" style="margin-top:8px">Gratis: gränserna (${FREE.cars} bil, ${FREE.members} personer, ${FREE.photos} bilder) och tipsen om Plus är påslagna. Plus: allt som ingår i Plus, med Plus-gränserna (${PLUS.cars} bilar, ${PLUS.members} personer, ${fmt(PLUS.photos)} bilder).</p></div>` : ""}
