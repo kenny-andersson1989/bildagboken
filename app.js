@@ -4627,7 +4627,6 @@ function upcomingHtml(q) {
   const list = sortedBookings(c).filter((b) => {
     const keys = filterKeys();
     if (keys && !keys.includes(BOOK_FILTER[b.kind])) return false;
-    if (logOpt().period === "lastyear") return false;
     if (!q) return true;
     const hay = [BOOK_KINDS[b.kind], b.place, b.addr, b.note, bookingWhen(b), b.date].filter(Boolean).join(" ").toLowerCase();
     return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
@@ -4749,9 +4748,8 @@ function logListHtml() {
 /* Filtret i loggen: fyra grupper som alltid får plats (Alla, Köra, Underhåll, Övrigt). Väljer man en grupp
    visas dess typer på raden under, med antal. Typer utan poster döljs. Filter-knappen väljer period,
    bara mina poster och flera typer samtidigt. */
-const LOG_PERIODS = { all: "Hela tiden", month: "Den här månaden", year: "I år", lastyear: "Förra året", m12: "Senaste 12 månaderna" };
 // members: vilka i hushållet som ska visas (tom lista = alla).
-const logOpt = () => (S.logOpt ||= { period: "all", members: [], types: [] });
+const logOpt = () => (S.logOpt ||= { members: [], types: [] });
 const byMember = (e) => { const m = logOpt().members || []; return !m.length || m.includes(e.createdBy); };
 const isInsp = (e) => e.type === "kostnad" && e.category === "Besiktning";
 function matchKey(e, k) {
@@ -4769,21 +4767,13 @@ const filterKeys = () => {
   if (S.filter.startsWith("g:")) return LOG_GROUPS.find(([n]) => n === S.filter.slice(2))?.[1] || null;
   return [S.filter];
 };
-const logFiltered = () => !!filterKeys() || logOpt().period !== "all" || !!logOpt().members?.length;
-function inPeriod(date, p = logOpt().period) {
-  const y = new Date().getFullYear(), d = String(date || "");
-  if (p === "month") return d.startsWith(todayStr().slice(0, 7));
-  if (p === "year") return d.startsWith(String(y));
-  if (p === "lastyear") return d.startsWith(String(y - 1));
-  if (p === "m12") return d >= ymd(addMonths(today0(), -12));
-  return true;
-}
+const logFiltered = () => !!filterKeys() || !!logOpt().members?.length;
 // Resor (Plus) visas bara när man väljer dem, så att GPS-resorna inte tränger undan allt annat.
 const tripRowsFor = (keys) => (tripsOn() && keys?.includes("resor") ? carTrips().filter((t) => t.odoEnd != null).map((t) => ({ _trip: t, id: t.id, date: t.date, createdBy: t.driver || t.createdBy, createdAt: t.startedAt })) : []);
 function logEntries(q = "") {
   const keys = filterKeys(), o = logOpt();
   const base = [...carEntries(), ...tripRowsFor(keys)];
-  const list = base.filter((e) => (!keys || keys.some((k) => matchKey(e, k))) && inPeriod(e.date) && byMember(e)
+  const list = base.filter((e) => (!keys || keys.some((k) => matchKey(e, k))) && byMember(e)
     && (e._trip ? tripMatches(e._trip, q) : entryMatches(e, q)));
   return keys?.includes("resor") ? list.sort((a, b) => (b.date || "").localeCompare(a.date || "") || tsMs(b.createdAt) - tsMs(a.createdAt)) : list;
 }
@@ -4802,7 +4792,7 @@ function tripLogRow(t) {
 // Antal poster per typ, för knapparna (period och "bara mina" räknas in).
 function logCounts() {
   const o = logOpt();
-  const all = [...carEntries(), ...tripRowsFor(["resor"])].filter((e) => inPeriod(e.date) && byMember(e));
+  const all = [...carEntries(), ...tripRowsFor(["resor"])].filter((e) => byMember(e));
   return Object.fromEntries(LOG_ORDER.map((k) => [k, all.filter((e) => matchKey(e, k)).length]));
 }
 // Rullgardinsmeny: "Visar: Alla poster ▾". Öppen visar den Alla poster och varje typ med ikon och antal,
@@ -4834,24 +4824,17 @@ function logFilterBar() {
   const picked = (k) => (o.types.length ? o.types.includes(k) : cur === k);
   const row = (k, l, i, n) => `<div class="dd-row"><button type="button" class="dd-item" role="menuitemradio" data-act="log-pick" data-f="${k}" aria-checked="${picked(k) && o.types.length <= 1}">${icon(i, 18)}<span>${esc(l)}</span><span class="n">${n}</span></button>`
     + (k === "alla" ? "" : `<button type="button" class="dd-check" role="menuitemcheckbox" data-act="log-check" data-f="${k}" aria-checked="${picked(k)}" aria-label="Visa även ${esc(l)}"><span class="dd-box">${picked(k) ? icon("tick", 14) : ""}</span></button>`) + `</div>`;
-  // Period: rader som typerna, med antal poster (med valda typer och personer) och en rund markering.
   const keys = filterKeys();
   const pool = [...carEntries(), ...tripRowsFor(keys)].filter((e) => !keys || keys.some((k) => matchKey(e, k)));
-  const y = new Date().getFullYear();
-  const pSub = { year: String(y), lastyear: String(y - 1), month: MONTHS[new Date().getMonth()].replace(/^./, (x) => x.toUpperCase()) };
-  const periods = `<p class="dd-h">Period</p>${Object.entries(LOG_PERIODS).map(([k, l]) => {
-    const n = pool.filter((e) => inPeriod(e.date, k) && byMember(e)).length;
-    return `<div class="dd-row"><button type="button" class="dd-item" role="menuitemradio" data-act="log-period" data-p="${k}" aria-checked="${o.period === k}">${icon("calendar", 18)}<span>${esc(l)}${pSub[k] ? ` <small class="dd-sub">${esc(pSub[k])}</small>` : ""}</span><span class="n">${n}</span><span class="dd-radio" aria-hidden="true"></span></button></div>`;
-  }).join("")}`;
   // Vem: varje person i hushållet. Tryck på raden = bara den personen, kryssrutan = flera.
   const mem = S.house?.members || [];
   const ms = o.members || [];
   const people = mem.length > 1 ? `<p class="dd-h">Vem</p>${mem.map((m) => {
-    const n = pool.filter((e) => inPeriod(e.date) && e.createdBy === m).length;
+    const n = pool.filter((e) => e.createdBy === m).length;
     const on = ms.includes(m), nm = memberName(m) + (m === uid() ? " (du)" : "");
     return `<div class="dd-row"><button type="button" class="dd-item" role="menuitemradio" data-act="log-member" data-m="${esc(m)}" aria-checked="${on && ms.length === 1}"><span class="dd-av" aria-hidden="true">${esc((memberName(m)[0] || "?").toUpperCase())}</span><span data-notr>${esc(nm)}</span><span class="n">${n}</span></button><button type="button" class="dd-check" role="menuitemcheckbox" data-act="log-member-check" data-m="${esc(m)}" aria-checked="${on}" aria-label="Visa även ${esc(memberName(m))}"><span class="dd-box">${on ? icon("tick", 14) : ""}</span></button></div>`;
   }).join("")}` : "";
-  const more = periods + people;
+  const more = people;
   return `<div class="log-bar">
       <div class="dd-wrap${S.logDd ? " open" : ""}">
         <button class="dd-btn" type="button" data-act="log-dd" aria-haspopup="menu" aria-expanded="${!!S.logDd}">${icon(ic, 18)}<span><small>Visar</small>${esc(label)}</span>${icon("down", 16)}</button>
@@ -4861,8 +4844,8 @@ function logFilterBar() {
         }).join("")}${more}</div>` : ""}
       </div>
     </div>
-    ${o.types.length > 1 || o.period !== "all" || ms.length ? `<div class="log-chips">${[
-      ...(o.types.length > 1 ? o.types.map((k) => typeLabel(k)) : []), o.period !== "all" ? LOG_PERIODS[o.period] : "", ...ms.map((m) => memberName(m))].filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join("")}<button class="link" type="button" data-act="log-filter-clear">Rensa</button></div>` : ""}`;
+    ${o.types.length > 1 || ms.length ? `<div class="log-chips">${[
+      ...(o.types.length > 1 ? o.types.map((k) => typeLabel(k)) : []), ...ms.map((m) => memberName(m))].filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join("")}<button class="link" type="button" data-act="log-filter-clear">Rensa</button></div>` : ""}`;
 }
 function viewLog() {
   return `${subHeader("Allt som hänt med bilen", "Logg")}
@@ -9515,7 +9498,6 @@ const ACTIONS = {
     t = t.includes(k) ? t.filter((x) => x !== k) : [...t, k];
     o.types = t; S.filter = "alla"; refreshLog();
   },
-  "log-period"(el) { logOpt().period = el.dataset.p; refreshLog(); },
   "log-member"(el) { const o = logOpt(); o.members = o.members?.length === 1 && o.members[0] === el.dataset.m ? [] : [el.dataset.m]; refreshLog(); },
   "log-member-check"(el) {
     const o = logOpt(), m = el.dataset.m;
@@ -9524,7 +9506,7 @@ const ACTIONS = {
     // Alla ikryssade är samma sak som inget filter.
     o.members = t.length >= (S.house?.members?.length || 0) ? [] : t; refreshLog();
   },
-  "log-filter-clear"() { S.logOpt = { period: "all", members: [], types: [] }; S.filter = "alla"; closeSheet(); render(); },
+  "log-filter-clear"() { S.logOpt = null; S.filter = "alla"; closeSheet(); render(); },
   "clear-search"() {
     S.query = "";
     render();
