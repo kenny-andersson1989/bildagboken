@@ -1,5 +1,5 @@
 // Service worker: gör att appen startar även utan nät och kan visa notiser.
-const CACHE = "bildagboken-v354";
+const CACHE = "bildagboken-v355";
 const SHELL = [
   "./",
   "./index.html",

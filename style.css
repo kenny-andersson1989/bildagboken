@@ -2308,3 +2308,13 @@ form[data-form="car-new"] > .req-note { display: none; }
 
 /* Starta och gå med: stjärnan vid fälten räcker, utan raden "Måste fyllas i". */
 form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-note { display: none; }
+
+/* Mobilen: Resor ligger uppe till höger bredvid Glenn i stället för i menyn, så att plusknappen är i mitten.
+   På datorn (sidomenyn) ligger Resor kvar i menyn och knappen uppe till höger är dold med resten av top-actions. */
+@media (max-width: 899px) {
+  #tab-resor { display: none !important; }
+  .nav-inner.with-resor { grid-template-columns: 1fr 1fr 64px 1fr 1fr; }
+}
+.trips-btn { position: relative; }
+.badge-plus { font-weight: 800; }
+@media (max-width: 380px) { .top-actions { gap: 5px; } }
