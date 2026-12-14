@@ -2343,3 +2343,9 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
    Menyn längst ner ligger över lagret och fungerar som vanligt. */
 .dd-backdrop { position: fixed; inset: 0; z-index: 4; background: transparent; }
 .dd-wrap.open { z-index: 31; }
+/* Sidor med tillbakapil (Inställningar, Aviseringar …): på mobilen visas bara Aviseringar och Inställningar uppe till höger,
+   så att rubriken inte hamnar under knapparna. Resor och Glenn nås från de vanliga sidorna. */
+@media (max-width: 899px) {
+  .top.has-back .top-actions .trips-btn, .top.has-back .top-actions .glenn-btn { display: none; }
+  .top.has-back .hello { min-width: 0; }
+}
