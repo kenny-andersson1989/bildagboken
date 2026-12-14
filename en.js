@@ -1,6 +1,7 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "bara mina": "only mine",
   "Resor, ingår i Plus": "Trips, included in Plus",
   "Det tar lång tid. Försök igen": "This is taking a while. Try again",
   // Länkar i mejl från inloggningen
@@ -2052,6 +2053,7 @@ export const EN = {
 
 // Mönster för texter med siffror, som "var 2 000 km eller 1 år" och "för 3 dagar sedan".
 export const EN_RULES = [
+  [/^Visa även (.+)$/, "Also show $1"],
   [/^Resor, (\d+\+?) att gå igenom$/, "Trips, $1 to review"],
   [/^För (\S+@\S+)$/, "For $1"],
   [/^Vi har skickat ett mejl till (.+)\. Tryck på länken i mejlet, och kom sedan tillbaka hit\.$/, "We have sent an email to $1. Tap the link in the email, then come back here."],
