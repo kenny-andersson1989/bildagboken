@@ -1,6 +1,10 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Hela tiden": "All time",
+  "Den här månaden": "This month",
+  "Vem": "Who",
+  "(du)": "(you)",
   "bara mina": "only mine",
   "Resor, ingår i Plus": "Trips, included in Plus",
   "Det tar lång tid. Försök igen": "This is taking a while. Try again",
