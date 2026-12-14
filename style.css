@@ -2318,3 +2318,7 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 .trips-btn { position: relative; }
 .badge-plus { font-weight: 800; }
 @media (max-width: 380px) { .top-actions { gap: 5px; } }
+/* Plusknappen sitter mitt i menyn på höjden (inte uppskjuten ovanför kanten). */
+@media (max-width: 899px) {
+  .nav-inner > .fab { width: 50px; height: 50px; margin-top: 0; box-shadow: 0 6px 16px -6px var(--accent); }
+}
