@@ -2321,6 +2321,8 @@ function render() {
   // Den valda bilen kan ha lagts i papperskorgen (eller tagits bort) på en annan telefon.
   if (!car()) S.carId = S.cars.find((c) => c.id === pref.get("car"))?.id || S.cars[0].id;
   const views = { oversikt: viewOverview, logg: viewLog, ekonomi: viewEconomy, bilen: viewCar, resor: viewTrips, aviseringar: viewNotifications, installningar: viewSettings, admin: viewAdmin };
+  // Inställningarnas undersidor: #installningar/tema och så vidare.
+  if (S.view.startsWith("installningar/")) { const sec = S.view.split("/")[1]; if (setSections().some((x) => x.k === sec)) views[S.view] = () => viewSettings(sec); else S.view = "installningar"; }
   if (S.view === "resor" && !tripsVisible()) S.view = "oversikt";
   // En låst bil visas bara om man själv har valt den. Annars hoppar appen till bilen som fungerar.
   if (carLocked(car()) && S.lockSeen !== S.carId) S.carId = activeCarId();
@@ -3368,7 +3370,10 @@ function topActions() {
       ${tripsBtn}
       ${chatOn() || plusOnSale() ? `<button class="icon-btn ai-btn glenn-btn" type="button" data-act="chat" aria-label="Fråga Glenn">${glennFig(`<img class="glenn-av" src="${glennSrc("base")}" alt="" width="44" height="44">`, false, "gfig-av gfig-btn")}</button>` : ""}
       <button class="icon-btn" type="button" data-go="aviseringar"${on("aviseringar")} aria-label="Aviseringar${n ? `, ${n} nya` : ""}">${icon("bell")}${n ? `<span class="badge">${n > 9 ? "9+" : n}</span>` : ""}</button>
-      <button class="icon-btn" type="button" data-go="installningar"${on("installningar")} aria-label="Inställningar">${icon("gear")}</button>
+      <div class="set-pop-wrap">
+        <button class="icon-btn" type="button" data-act="set-menu"${S.view.startsWith("installningar") ? ` aria-current="page"` : ""} aria-haspopup="menu" aria-expanded="${!!S.setDd}" aria-label="Inställningar">${icon("gear")}</button>
+        ${S.setDd ? `<div class="dd-backdrop" aria-hidden="true"></div><div class="dd-menu set-pop" role="menu">${setSections().map((x, i, a) => `${i && a[i - 1].g !== x.g ? `<div class="set-pop-sep"></div>` : ""}<button type="button" class="dd-item" role="menuitem" data-go="installningar/${x.k}"${S.view === `installningar/${x.k}` ? ` aria-checked="true"` : ""}>${icon(x.ic, 18)}<span>${esc(x.t)}</span></button>`).join("")}</div>` : ""}
+      </div>
     </div>`;
 }
 
@@ -3386,8 +3391,9 @@ function subHeader(small, title, back = false, deskTitle = null) {
 
 // Kom man till Aviseringar eller Inställningar från en annan vy går tillbaka-pilen dit.
 const SIDE_VIEWS = ["aviseringar", "installningar"];
+const isSide = (v) => SIDE_VIEWS.includes(String(v || "").split("/")[0]);
 function rememberPrev(next) {
-  if (SIDE_VIEWS.includes(next) && !SIDE_VIEWS.includes(S.view)) S.prevView = S.view;
+  if (isSide(next) && !isSide(S.view)) S.prevView = S.view;
 }
 
 function rowHtml(x) {
@@ -5212,12 +5218,53 @@ function viewNotifications() {
     </div>`;
 }
 
-function viewSettings() {
+// Inställningarna i delar. Kugghjulet uppe till höger visar dem som en meny, och varje del är en egen sida
+// (#installningar/tema …). På datorn, och på #installningar utan del, visas en lista med delarna.
+function setSections() {
+  const hasTrash = (S.trash || []).length || (S.trashEntries || []).length;
+  return [
+    { k: "hushall", t: "Hushåll", ic: "users", g: 1 },
+    plusOnSale() ? { k: "plus", t: "Bildagboken Plus", ic: "spark", g: 1 } : null,
+    { k: "notiser", t: "Notiser", ic: "bell", g: 2 },
+    { k: "tema", t: "Tema", ic: "palette", g: 2 },
+    { k: "sprak", t: "Språk", ic: "languages", g: 2 },
+    { k: "sidor", t: "Anpassa sidorna", ic: "layout", g: 2 },
+    { k: "genvagar", t: "Genvägar", ic: "zap", g: 2 },
+    { k: "uppgifter", t: "Dina uppgifter", ic: "shield", g: 3 },
+    hasTrash ? { k: "papperskorg", t: "Papperskorg", ic: "trash", g: 3 } : null,
+    { k: "konto", t: "Konto", ic: "user", g: 3 },
+    isAdmin() ? { k: "admin", t: "Admin", ic: "lock", g: 4 } : null,
+  ].filter(Boolean);
+}
+// Vad som gäller just nu, för listan med delar.
+function setSectionNow(k) {
+  if (k === "hushall") { const n = (S.house?.members || []).length; return `${S.house?.name || "Hushållet"} · ${n === 1 ? "1 person" : `${n} personer`}`; }
+  if (k === "plus") return hasPlus() ? plusUntilText() : "Ingår inte";
+  if (k === "notiser") return pushOn() ? "Påslagna" : "Inte påslagna";
+  if (k === "tema") { const c = COLORS[themePrefs().color]; return c?.garage ? c.name : `${c?.name || ""} · ${String(MODES[themePrefs().mode] || "").toLowerCase()}`; }
+  if (k === "sprak") return LANG === "en" ? "English" : "Svenska";
+  if (k === "sidor") return "Ordning och kort på sidorna";
+  if (k === "genvagar") return "Logga med ett tryck från hemskärmen";
+  if (k === "uppgifter") return "Ladda ner loggen, integritet";
+  if (k === "papperskorg") return "Borttaget de senaste 30 dagarna";
+  if (k === "konto") return S.user?.email || "";
+  if (k === "admin") return "Testläge och användare";
+  return "";
+}
+function viewSettings(sec = "") {
   const members = S.house?.members || [];
   const perm = NATIVE ? (pref.get("pushPerm") || "default") : "Notification" in window ? Notification.permission : "unsupported";
   const permText = { granted: "Påslagna", denied: "Avstängda i telefonens inställningar", default: "Inte påslagna", unsupported: "Stöds inte här. På iPhone: lägg först till appen på hemskärmen." }[perm];
-  return `${subHeader(S.house?.name || "Hushållet", "Inställningar", true)}
-    <div class="card">
+  const footer = `
+    <p class="hint" style="text-align:center">Bildagboken ${VERSION} · <span>Frågor eller idéer?</span> <a class="link" href="mailto:kontakt@bildagboken.com" data-notr>kontakt@bildagboken.com</a></p>`;
+  const cur = setSections().find((x) => x.k === sec);
+  if (!cur) {
+    return `${subHeader(S.house?.name || "Hushållet", "Inställningar", true)}
+    ${[1, 2, 3, 4].map((g) => { const xs = setSections().filter((x) => x.g === g); return xs.length ? `<article class="card"><div class="rows">${xs.map((x) => `<button class="dl as-btn set-row" type="button" data-go="installningar/${x.k}"><span class="dl-ic set-ic">${icon(x.ic, 18)}</span><span><span class="dl-t">${esc(x.t)}</span><span class="dl-s">${esc(setSectionNow(x.k))}</span></span><span class="set-chev" aria-hidden="true">›</span></button>`).join("")}</div></article>` : ""; }).join("")}
+    ${footer}`;
+  }
+  const pages = {
+    hushall: () => `    <div class="card">
       <div class="hh-title"><h2>${esc(S.house?.name || "Hushållet")}</h2><button class="icon-btn hh-edit" type="button" data-act="rename-house" aria-label="Byt namn på hushållet">${icon("pen", 16)}</button></div>
       <p class="label" style="margin:12px 0 2px">Ni som delar</p>
       <div class="rows">${members.map((m) => `<div class="dl"><div class="avatar${m === uid() ? " me" : ""}">${esc(memberName(m).slice(0, 1).toUpperCase())}</div><div><div class="dl-t">${m === uid()
@@ -5234,9 +5281,11 @@ function viewSettings() {
       </div>`}
       ${membersFull() ? "" : `<p class="hint" style="margin-top:8px">Den som har koden kan gå med. Byt kod om den har kommit på villovägar, då slutar den gamla att fungera.</p>`}
     </div>
-    ${plusOnSale() ? `<div class="card plus-card"><h2>Bildagboken Plus</h2>
+`,
+    plus: () => `    ${plusOnSale() ? `<div class="card plus-card"><h2>Bildagboken Plus</h2>
       <div class="rows"><button class="dl as-btn" type="button" data-act="plus"><div class="dl-ic">${icon("spark", 20)}</div><div><div class="dl-t">${hasPlus() ? esc(plusUntilText()) : limited() ? "Ni har gratisversionen" : "Ingen gräns för ert hushåll"}</div><div class="dl-s">${hasPlus() ? "Körjournal, läsning med AI, upp till 6 bilar och 6 personer. Gäller alla i hushållet." : "Körjournal, läsning med AI, fler bilar, fler i hushållet och fler bilder."}</div></div><span class="dl-v">›</span></button></div></div>` : ""}
-    <div class="card">
+`,
+    notiser: () => `    <div class="card">
       <h2>Notiser</h2>
       ${pushOn()
         ? `<p class="muted">Påslagna på den här enheten. Välj vad du vill få notiser om:</p>
@@ -5246,9 +5295,9 @@ function viewSettings() {
           ${perm !== "denied" ? `<div class="ask"><button class="btn-soft" type="button" data-act="push-on">${icon("bell", 16)} Slå på notiser</button></div>` : ""}
           ${!NATIVE && /iphone|ipad/i.test(navigator.userAgent) && !(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) ? `<p class="hint" style="margin-top:10px">På iPhone fungerar notiser bara när appen är tillagd på hemskärmen och öppnad därifrån.</p>` : ""}`}
     </div>
-    <div class="card">
-      <h2>Utseende och språk</h2>
-      <p class="label" style="margin:12px 0 8px">Ljust eller mörkt</p>
+`,
+    tema: () => `    <div class="card">
+      <p class="label" style="margin:0 0 8px">Ljust eller mörkt</p>
       <div class="seg" role="group" aria-label="Ljust eller mörkt">
         ${Object.entries(MODES).map(([k, l]) => `<button type="button" data-act="theme-mode" data-v="${k}" aria-pressed="${themePrefs().mode === k}">${l}</button>`).join("")}
       </div>
@@ -5259,22 +5308,27 @@ function viewSettings() {
           <span class="theme-sw" style="background:${v.sw}" aria-hidden="true"><i style="background:${v.dot}"></i></span>${t.name}</button>`; }).join("")}
       </div>
       ${garagePicker()}
-      <p class="label" style="margin:16px 0 8px">Språk</p>
+    </div>
+`,
+    sprak: () => `    <div class="card">
+      <p class="label" style="margin:0 0 8px">Språk</p>
       <div class="seg" role="group" aria-label="Språk">
         ${[["sv", "Svenska"], ["en", "English"]].map(([k, l]) => `<button type="button" data-act="lang" data-v="${k}" aria-pressed="${LANG === k}" data-notr>${l}</button>`).join("")}
       </div>
     </div>
-    ${trashCard()}
-    ${cardsSettingsCard(S.cardsView || "oversikt")}
-    ${shortcutsCard()}
-    <div class="card">
+`,
+    sidor: () => cardsSettingsCard(S.cardsView || "oversikt"),
+    genvagar: () => shortcutsCard(),
+    uppgifter: () => `    <div class="card">
       <h2>Dina uppgifter</h2>
       <p class="muted"><b>Loggen</b> som kalkylark, med bokade tider, för Excel eller Numbers. Bra att ha med vid försäljning av bilen.</p>
       <p class="muted"><b>Allt</b> i en fil: uppgifter, datum, däck, underhåll, anteckningar, bokningar och hela loggen. Bilder kommer inte med.</p>
       <div class="ask"><button class="btn-soft" type="button" data-act="export-log">Ladda ner loggen</button><button class="btn-soft" type="button" data-act="export-all">Ladda ner allt</button></div>
       <div class="ask"><a class="link" href="${LANG === "en" ? "privacy.html" : "integritet.html"}" target="_blank" rel="noopener">Så hanteras dina uppgifter</a></div>
     </div>
-    <div class="card">
+`,
+    papperskorg: () => trashCard(),
+    konto: () => `    <div class="card">
       <h2>Konto</h2>
       <p class="muted">Inloggad som ${esc(S.user.email || "")}</p>
       <div class="rows" style="margin-top:8px">${Object.keys(PROVIDER_IDS).filter((k) => !(ANDROID && k === "apple" && !linkedProviders().includes(k))).map((k) => {
@@ -5286,11 +5340,17 @@ function viewSettings() {
       <div class="ask"><button class="btn ghost block" type="button" data-act="logout">Logga ut</button></div>
       <div class="ask"><button class="link danger" type="button" data-act="delete-account">Radera mitt konto</button></div>
     </div>
-    ${isAdmin() ? `<div class="card"><h2>Testläge</h2><p class="muted">Visa appen som en vanlig användare ser den. Gäller bara på den här enheten, och inget ändras för andra.</p>
+    ${footer}`,
+    admin: () => `    ${isAdmin() ? `<div class="card"><h2>Testläge</h2><p class="muted">Visa appen som en vanlig användare ser den. Gäller bara på den här enheten, och inget ändras för andra.</p>
       <div class="checks" role="radiogroup" aria-label="Visa appen som" style="margin-top:12px">${[["", "Som vanligt"], ["free", "Gratis"], ["plus", "Plus"]].map(([k, l]) => `<label class="check"><input type="radio" name="testMode" value="${k}" data-act="test-mode"${testMode() === k ? " checked" : ""}> ${l}</label>`).join("")}</div>
       <p class="hint" style="margin-top:8px">Gratis: gränserna (${FREE.cars} bil, ${FREE.members} personer, ${FREE.photos} bilder) och tipsen om Plus är påslagna. Plus: allt som ingår i Plus, med Plus-gränserna (${PLUS.cars} bilar, ${PLUS.members} personer, ${fmt(PLUS.photos)} bilder).</p></div>` : ""}
     ${isAdmin() ? `<div class="card"><h2>Användare</h2><p class="muted">Alla hushåll och användare, och vilka funktioner de använder. Bara du ser det här.</p><div class="ask"><button class="btn-soft" type="button" data-act="open-admin">Visa översikten</button></div></div>` : ""}
-    <p class="hint" style="text-align:center">Bildagboken ${VERSION} · <span>Frågor eller idéer?</span> <a class="link" href="mailto:kontakt@bildagboken.com" data-notr>kontakt@bildagboken.com</a></p>`;
+`,
+  };
+  // Sidans rubrik är delens namn, så kortets egen rubrik med samma namn behövs inte.
+  const html = sec === "admin" ? pages[sec]() : pages[sec]().replace(new RegExp(`<h2>${cur.t}</h2>\\s*`), "");
+  return `${subHeader("Inställningar", cur.t, true)}
+    ${html}`;
 }
 
 /* ------------------------------------------------------------ pushnotiser */
@@ -5924,8 +5984,9 @@ const clock = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${p
 // Rullgardinsmenyn i loggen stängs vid tryck utanför och med Esc.
 document.addEventListener("click", (ev) => {
   if (S.logDd && !ev.target.closest?.(".dd-wrap")) { S.logDd = false; render(); }
+  if (S.setDd && (!ev.target.closest?.(".set-pop-wrap") || ev.target.classList?.contains("dd-backdrop"))) { S.setDd = false; render(); }
 }, true);
-document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && S.logDd) { S.logDd = false; render(); } });
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && (S.logDd || S.setDd)) { S.logDd = false; S.setDd = false; render(); } });
 
 // Svep en resa att gå igenom: höger blir Tjänst, vänster Privat. Ett kort svep glider tillbaka.
 (() => {
@@ -8785,7 +8846,7 @@ function applyTheme() {
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = v.sw; });
 }
 // Följer telefonen när den byter mellan ljust och mörkt (vid läget Automatiskt).
-darkMq.addEventListener?.("change", () => { applyTheme(); if (S.view === "installningar") render(); });
+darkMq.addEventListener?.("change", () => { applyTheme(); if (S.view.startsWith("installningar")) render(); });
 
 // Läser bara de fält som finns i formuläret, så att en del aldrig skriver över en annan.
 function readCarForm(form) {
@@ -8843,6 +8904,7 @@ function readCarForm(form) {
 
 function setView(v) {
   if (arranging) exitArrange(true);
+  S.setDd = false;
   rememberPrev(v);
   S.view = v;
   if (location.hash !== "#" + v) history.replaceState(history.state, "", "#" + v);
@@ -9492,6 +9554,8 @@ const ACTIONS = {
   },
   "log-group"(el) { const g = el.dataset.g; S.filter = g === "alla" ? "alla" : `g:${g}`; logOpt().types = []; render(); },
   "log-dd"() { S.logDd = !S.logDd; render(); },
+  // Kugghjulet: en liten meny med inställningarnas delar. På datorn (sidomenyn) finns ingen sådan knapp.
+  "set-menu"() { S.setDd = !S.setDd; S.logDd = false; render(); },
   "log-pick"(el) { S.filter = el.dataset.f; logOpt().types = []; S.logDd = false; render(); },
   // Kryssrutan: lägg till eller ta bort en typ, och låt listan vara öppen så att man kan välja flera.
   "log-check"(el) {
@@ -11245,7 +11309,7 @@ window.addEventListener("popstate", () => {
 });
 window.addEventListener("hashchange", () => {
   const v = location.hash.slice(1);
-  if (v && v !== S.view) { rememberPrev(v); S.view = v; render(); }
+  if (v && v !== S.view) { rememberPrev(v); S.view = v; S.setDd = false; S.logDd = false; render(); }
 });
 
 applyTheme();
