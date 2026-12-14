@@ -7778,9 +7778,39 @@ async function tripMap(inner, a, b, path = []) {
     const lineStyle = new mk.Style({ strokeColor: "#E77026", lineWidth: 5, lineCap: "round", lineJoin: "round", strokeOpacity: 0.85 });
     // Den väg som telefonen mätte under resan.
     if (path.length >= 2 && mk.PolylineOverlay) {
-      const line = new mk.PolylineOverlay(path.map(([la, lo]) => new mk.Coordinate(la, lo)), { style: lineStyle });
-      map.addOverlay(line);
-      map.showItems([...pins, line], { animate: false, padding: new mk.Padding(40, 30, 40, 30) });
+      // Saknas punkter en längre bit (GPS:en vaknade sent, tunnel, svag signal) blir det ett rakt streck genom hus.
+      // De bitarna ritas längs gatorna med Apple Kartors väg mellan punkterna. Ser vägen orimlig ut
+      // (mer än 2,5 gånger fågelvägen) blir biten en streckad rak linje, så att man ser att den är gissad.
+      const C = ([la, lo]) => new mk.Coordinate(la, lo);
+      const runs = [], gaps = [];
+      let run = [path[0]];
+      for (let i = 1; i < path.length; i++) {
+        const p0 = path[i - 1], p1 = path[i];
+        if (distM({ lat: p0[0], lon: p0[1] }, { lat: p1[0], lon: p1[1] }) > 250 && gaps.length < 12) {
+          if (run.length >= 2) runs.push(run);
+          gaps.push([p0, p1]);
+          run = [p1];
+        } else run.push(p1);
+      }
+      if (run.length >= 2) runs.push(run);
+      const lines = runs.map((r) => new mk.PolylineOverlay(r.map(C), { style: lineStyle }));
+      const guessStyle = new mk.Style({ strokeColor: "#E77026", lineWidth: 4, lineCap: "round", lineDash: [2, 9], strokeOpacity: 0.7 });
+      const temp = gaps.map(([p0, p1]) => new mk.PolylineOverlay([C(p0), C(p1)], { style: guessStyle }));
+      [...lines, ...temp].forEach((l) => map.addOverlay(l));
+      map.showItems([...pins, ...lines, ...temp], { animate: false, padding: new mk.Padding(40, 30, 40, 30) });
+      gaps.forEach(([p0, p1], i) => {
+        try {
+          new mk.Directions().route({ origin: C(p0), destination: C(p1), transportType: mk.Directions.Transport.Automobile }, (err, data) => {
+            const route = data?.routes?.[0];
+            if (err || !route?.polyline || tripMapObj !== map) return;
+            const direct = distM({ lat: p0[0], lon: p0[1] }, { lat: p1[0], lon: p1[1] });
+            if (route.distance && route.distance > direct * 2.5 + 300) return;
+            route.polyline.style = lineStyle;
+            try { map.removeOverlay(temp[i]); } catch { /* redan borta */ }
+            map.addOverlay(route.polyline);
+          });
+        } catch { /* den streckade linjen får stå kvar */ }
+      });
       return;
     }
     // Annars vägen enligt Apple Kartor, som en linje mellan punkterna.
