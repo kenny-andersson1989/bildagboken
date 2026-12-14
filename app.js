@@ -4835,7 +4835,9 @@ function logFilterBar() {
     return `<div class="dd-row"><button type="button" class="dd-item" role="menuitemradio" data-act="log-member" data-m="${esc(m)}" aria-checked="${on && ms.length === 1}"><span class="dd-av" aria-hidden="true">${esc((memberName(m)[0] || "?").toUpperCase())}</span><span data-notr>${esc(nm)}</span><span class="n">${n}</span></button><button type="button" class="dd-check" role="menuitemcheckbox" data-act="log-member-check" data-m="${esc(m)}" aria-checked="${on}" aria-label="Visa även ${esc(memberName(m))}"><span class="dd-box">${on ? icon("tick", 14) : ""}</span></button></div>`;
   }).join("")}` : "";
   const more = people;
+  // Med menyn öppen blir allt bakom suddigt. Ett tryck där stänger menyn utan att något bakom aktiveras.
   return `<div class="log-bar">
+      ${S.logDd ? `<div class="dd-backdrop" aria-hidden="true"></div>` : ""}
       <div class="dd-wrap${S.logDd ? " open" : ""}">
         <button class="dd-btn" type="button" data-act="log-dd" aria-haspopup="menu" aria-expanded="${!!S.logDd}">${icon(ic, 18)}<span><small>Visar</small>${esc(label)}</span>${icon("down", 16)}</button>
         ${S.logDd ? `<div class="dd-menu" role="menu">${row("alla", "Alla poster", "list", total)}${LOG_GROUPS.map(([n, keys]) => {
