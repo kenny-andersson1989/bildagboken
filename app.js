@@ -4807,42 +4807,28 @@ function logCounts() {
 function logFilterBar() {
   const o = logOpt(), counts = logCounts();
   const cur = S.filter || "alla";
-  const nOpt = (o.period !== "all" ? 1 : 0) + (o.mine ? 1 : 0) + (o.types.length ? 1 : 0);
   const label = o.types.length ? (o.types.length === 1 ? typeLabel(o.types[0]) : `${o.types.length} typer`)
     : cur === "alla" ? "Alla poster" : cur.startsWith("g:") ? cur.slice(2) : typeLabel(cur);
   const ic = o.types.length === 1 ? typeIcon(o.types[0]) : cur === "alla" || cur.startsWith("g:") || o.types.length ? "list" : typeIcon(cur);
   const total = Object.entries(counts).filter(([k]) => k !== "resor" && k !== "matare").reduce((a, [, n]) => a + n, 0);
-  const sel = (k) => !o.types.length && cur === k;
-  const item = (k, l, i, n) => `<button type="button" class="dd-item" role="menuitemradio" data-act="log-pick" data-f="${k}" aria-checked="${sel(k)}">${icon(i, 18)}<span>${esc(l)}</span><span class="n">${n}</span><span class="dd-tick">${sel(k) ? icon("tick", 16) : ""}</span></button>`;
+  // Vald: ensam (tryck på raden) eller en av flera (kryssrutan längst till höger).
+  const picked = (k) => (o.types.length ? o.types.includes(k) : cur === k);
+  const row = (k, l, i, n) => `<div class="dd-row"><button type="button" class="dd-item" role="menuitemradio" data-act="log-pick" data-f="${k}" aria-checked="${picked(k) && o.types.length <= 1}">${icon(i, 18)}<span>${esc(l)}</span><span class="n">${n}</span></button>`
+    + (k === "alla" ? "" : `<button type="button" class="dd-check" role="menuitemcheckbox" data-act="log-check" data-f="${k}" aria-checked="${picked(k)}" aria-label="Visa även ${esc(l)}"><span class="dd-box">${picked(k) ? icon("tick", 14) : ""}</span></button>`) + `</div>`;
+  const more = `<p class="dd-h">Period</p><div class="dd-periods">${Object.entries(LOG_PERIODS).map(([k, l]) => `<button type="button" class="chip-btn${o.period === k ? " on" : ""}" data-act="log-period" data-p="${k}" aria-pressed="${o.period === k}">${esc(l)}</button>`).join("")}</div>`
+    + ((S.house?.members?.length || 0) > 1 ? `<div class="dd-row"><button type="button" class="dd-item" data-act="log-mine" aria-checked="${o.mine}">${icon("pen", 18)}<span>Bara det jag har loggat</span></button><button type="button" class="dd-check" data-act="log-mine" aria-checked="${o.mine}" aria-label="Bara det jag har loggat"><span class="dd-box">${o.mine ? icon("tick", 14) : ""}</span></button></div>` : "");
   return `<div class="log-bar">
       <div class="dd-wrap${S.logDd ? " open" : ""}">
         <button class="dd-btn" type="button" data-act="log-dd" aria-haspopup="menu" aria-expanded="${!!S.logDd}">${icon(ic, 18)}<span><small>Visar</small>${esc(label)}</span>${icon("down", 16)}</button>
-        ${S.logDd ? `<div class="dd-menu" role="menu">${item("alla", "Alla poster", "list", total)}${LOG_GROUPS.map(([n, keys]) => {
-          const ks = keys.filter((k) => counts[k] > 0 || sel(k));
-          return ks.length ? `<p class="dd-h">${esc(n)}</p>${ks.map((k) => item(k, typeLabel(k), typeIcon(k), counts[k])).join("")}` : "";
-        }).join("")}</div>` : ""}
+        ${S.logDd ? `<div class="dd-menu" role="menu">${row("alla", "Alla poster", "list", total)}${LOG_GROUPS.map(([n, keys]) => {
+          const ks = keys.filter((k) => counts[k] > 0 || picked(k));
+          return ks.length ? `<p class="dd-h">${esc(n)}</p>${ks.map((k) => row(k, typeLabel(k), typeIcon(k), counts[k])).join("")}` : "";
+        }).join("")}${more}</div>` : ""}
       </div>
-      <button class="icon-btn log-filter-btn${nOpt ? " on" : ""}" type="button" data-act="log-filter" aria-label="${nOpt ? `Filter, ${nOpt} valda` : "Filter"}">${icon("sliders", 18)}${nOpt ? `<span class="badge">${nOpt}</span>` : ""}</button>
     </div>
     ${o.types.length > 1 || o.period !== "all" || o.mine ? `<div class="log-chips">${[
       ...(o.types.length > 1 ? o.types.map((k) => typeLabel(k)) : []), o.period !== "all" ? LOG_PERIODS[o.period] : "", o.mine ? "Bara mina" : ""].filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join("")}<button class="link" type="button" data-act="log-filter-clear">Rensa</button></div>` : ""}`;
 }
-function logFilterSheet() {
-  const o = logOpt(), counts = logCounts();
-  openSheet("Filter", `<form class="form" data-form="log-filter" novalidate>
-    ${field("Period", `<select name="period" id="lf-period">${Object.entries(LOG_PERIODS).map(([k, l]) => `<option value="${k}"${o.period === k ? " selected" : ""}>${l}</option>`).join("")}</select>`)}
-    ${(S.house?.members?.length || 0) > 1 ? `<label class="check"><input type="checkbox" name="mine"${o.mine ? " checked" : ""}> Bara det jag har loggat</label>` : ""}
-    <p class="label" style="margin:8px 0 0">Visa de här typerna</p>
-    <p class="hint" style="margin:0">Välj flera, till exempel Service och Däck. Inget valt visar allt.</p>
-    ${LOG_GROUPS.map(([n, keys]) => {
-      const ks = keys.filter((k) => counts[k] > 0 || o.types.includes(k));
-      return ks.length ? `<p class="types-head" style="margin:10px 0 4px">${esc(n)}</p><div class="lf-types">${ks.map((k) => `<label class="check lf-type"><input type="checkbox" name="types" value="${k}"${o.types.includes(k) ? " checked" : ""}> ${icon(typeIcon(k), 16)} ${esc(typeLabel(k))} <span class="n">${counts[k]}</span></label>`).join("")}</div>` : "";
-    }).join("")}
-    <button class="btn primary block" type="submit" style="margin-top:14px">Visa</button>
-    <button class="btn ghost block" type="button" data-act="log-filter-clear">Rensa filtret</button>
-  </form>`);
-}
-
 function viewLog() {
   return `${subHeader("Allt som hänt med bilen", "Logg")}
     <label class="search">${icon("search", 18)}
@@ -9487,7 +9473,15 @@ const ACTIONS = {
   "log-group"(el) { const g = el.dataset.g; S.filter = g === "alla" ? "alla" : `g:${g}`; logOpt().types = []; render(); },
   "log-dd"() { S.logDd = !S.logDd; render(); },
   "log-pick"(el) { S.filter = el.dataset.f; logOpt().types = []; S.logDd = false; render(); },
-  "log-filter"() { logFilterSheet(); },
+  // Kryssrutan: lägg till eller ta bort en typ, och låt listan vara öppen så att man kan välja flera.
+  "log-check"(el) {
+    const o = logOpt(), k = el.dataset.f, cur = S.filter || "alla";
+    let t = o.types.length ? [...o.types] : cur !== "alla" && !cur.startsWith("g:") ? [cur] : [];
+    t = t.includes(k) ? t.filter((x) => x !== k) : [...t, k];
+    o.types = t; S.filter = "alla"; render();
+  },
+  "log-period"(el) { logOpt().period = el.dataset.p; render(); },
+  "log-mine"() { logOpt().mine = !logOpt().mine; render(); },
   "log-filter-clear"() { S.logOpt = { period: "all", mine: false, types: [] }; S.filter = "alla"; closeSheet(); render(); },
   "clear-search"() {
     S.query = "";
@@ -10406,12 +10400,6 @@ async function onSubmit(ev) {
     if (kind === "email-auth") return saveEmailAuth(form);
     if (kind === "new-password") return await saveNewPassword(form);
     if (kind === "reauth-pw") { const r = pwResolve; pwResolve = null; const pw = String(new FormData(form).get("password") || ""); closeSheet(); return r?.(pw || null); }
-    if (kind === "log-filter") {
-      const fd = new FormData(form);
-      S.logOpt = { period: String(fd.get("period") || "all"), mine: fd.get("mine") === "on", types: fd.getAll("types").map(String) };
-      if (S.logOpt.types.length) S.filter = "alla";
-      closeSheet(); return render();
-    }
     if (kind === "place") return savePlace(form);
     if (kind === "chat") { const i = $("#chat-in"); const q = i?.value || ""; if (i) i.value = ""; chatInputChanged(); return askCar(q); }
     if (kind === "doc") return await saveDoc(form);
