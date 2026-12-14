@@ -4627,7 +4627,6 @@ function upcomingHtml(q) {
   const list = sortedBookings(c).filter((b) => {
     const keys = filterKeys();
     if (keys && !keys.includes(BOOK_FILTER[b.kind])) return false;
-    if (periodOn() && !inPeriod(b.date)) return false;
     if (!q) return true;
     const hay = [BOOK_KINDS[b.kind], b.place, b.addr, b.note, bookingWhen(b), b.date].filter(Boolean).join(" ").toLowerCase();
     return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
@@ -4749,20 +4748,8 @@ function logListHtml() {
 /* Filtret i loggen: fyra grupper som alltid får plats (Alla, Köra, Underhåll, Övrigt). Väljer man en grupp
    visas dess typer på raden under, med antal. Typer utan poster döljs. Filter-knappen väljer period,
    bara mina poster och flera typer samtidigt. */
-// Period i loggen: hela tiden, ett helt år, eller en eller flera månader i rad (from–to som "2026-03").
 // members: vilka i hushållet som ska visas (tom lista = alla).
-const logOpt = () => (S.logOpt ||= { year: "", from: "", to: "", members: [], types: [] });
-const periodOn = () => { const o = logOpt(); return !!(o.year || o.from); };
-const capMonth = (i) => MONTHS[i].replace(/^./, (x) => x.toUpperCase());
-function periodLabel() {
-  const o = logOpt();
-  if (o.from) {
-    const [fy, fm] = o.from.split("-").map(Number), [ty, tm] = (o.to || o.from).split("-").map(Number);
-    if (o.from === (o.to || o.from)) return `${capMonth(fm - 1)} ${fy}`;
-    return fy === ty ? `${capMonth(fm - 1)} – ${MONTHS[tm - 1]} ${fy}` : `${capMonth(fm - 1)} ${fy} – ${MONTHS[tm - 1]} ${ty}`;
-  }
-  return o.year || "";
-}
+const logOpt = () => (S.logOpt ||= { members: [], types: [] });
 const byMember = (e) => { const m = logOpt().members || []; return !m.length || m.includes(e.createdBy); };
 const isInsp = (e) => e.type === "kostnad" && e.category === "Besiktning";
 function matchKey(e, k) {
@@ -4780,19 +4767,13 @@ const filterKeys = () => {
   if (S.filter.startsWith("g:")) return LOG_GROUPS.find(([n]) => n === S.filter.slice(2))?.[1] || null;
   return [S.filter];
 };
-const logFiltered = () => !!filterKeys() || periodOn() || !!logOpt().members?.length;
-function inPeriod(date) {
-  const o = logOpt(), ym = String(date || "").slice(0, 7);
-  if (o.from) return ym >= o.from && ym <= (o.to || o.from);
-  if (o.year) return ym.startsWith(o.year);
-  return true;
-}
+const logFiltered = () => !!filterKeys() || !!logOpt().members?.length;
 // Resor (Plus) visas bara när man väljer dem, så att GPS-resorna inte tränger undan allt annat.
 const tripRowsFor = (keys) => (tripsOn() && keys?.includes("resor") ? carTrips().filter((t) => t.odoEnd != null).map((t) => ({ _trip: t, id: t.id, date: t.date, createdBy: t.driver || t.createdBy, createdAt: t.startedAt })) : []);
 function logEntries(q = "") {
   const keys = filterKeys(), o = logOpt();
   const base = [...carEntries(), ...tripRowsFor(keys)];
-  const list = base.filter((e) => (!keys || keys.some((k) => matchKey(e, k))) && inPeriod(e.date) && byMember(e)
+  const list = base.filter((e) => (!keys || keys.some((k) => matchKey(e, k))) && byMember(e)
     && (e._trip ? tripMatches(e._trip, q) : entryMatches(e, q)));
   return keys?.includes("resor") ? list.sort((a, b) => (b.date || "").localeCompare(a.date || "") || tsMs(b.createdAt) - tsMs(a.createdAt)) : list;
 }
@@ -4811,7 +4792,7 @@ function tripLogRow(t) {
 // Antal poster per typ, för knapparna (period och "bara mina" räknas in).
 function logCounts() {
   const o = logOpt();
-  const all = [...carEntries(), ...tripRowsFor(["resor"])].filter((e) => inPeriod(e.date) && byMember(e));
+  const all = [...carEntries(), ...tripRowsFor(["resor"])].filter((e) => byMember(e));
   return Object.fromEntries(LOG_ORDER.map((k) => [k, all.filter((e) => matchKey(e, k)).length]));
 }
 // Rullgardinsmeny: "Visar: Alla poster ▾". Öppen visar den Alla poster och varje typ med ikon och antal,
@@ -4843,41 +4824,17 @@ function logFilterBar() {
   const picked = (k) => (o.types.length ? o.types.includes(k) : cur === k);
   const row = (k, l, i, n) => `<div class="dd-row"><button type="button" class="dd-item" role="menuitemradio" data-act="log-pick" data-f="${k}" aria-checked="${picked(k) && o.types.length <= 1}">${icon(i, 18)}<span>${esc(l)}</span><span class="n">${n}</span></button>`
     + (k === "alla" ? "" : `<button type="button" class="dd-check" role="menuitemcheckbox" data-act="log-check" data-f="${k}" aria-checked="${picked(k)}" aria-label="Visa även ${esc(l)}"><span class="dd-box">${picked(k) ? icon("tick", 14) : ""}</span></button>`) + `</div>`;
-  // Period: årtal med pilar och tolv månadsrutor. En månad = den månaden, två = alla månader mellan dem.
   const keys = filterKeys();
-  const pool = [...carEntries(), ...tripRowsFor(keys)].filter((e) => (!keys || keys.some((k) => matchKey(e, k))) && byMember(e));
-  const nowYm = todayStr().slice(0, 7), thisYear = new Date().getFullYear();
-  const firstYear = Math.min(thisYear, ...carEntries().map((e) => Number(String(e.date || "").slice(0, 4))).filter((x) => x > 1990));
-  const vy = Number(S.logYear || (o.from ? o.from.slice(0, 4) : o.year) || thisYear);
-  const perMonth = {}; for (const e of pool) { const k = String(e.date || "").slice(0, 7); perMonth[k] = (perMonth[k] || 0) + 1; }
-  const tiles = MONTHS_SHORT.map((mn, i) => {
-    const ym = `${vy}-${String(i + 1).padStart(2, "0")}`, n = perMonth[ym] || 0;
-    const sel = o.from && (ym === o.from || ym === (o.to || o.from)), inR = o.from && ym > o.from && ym < (o.to || o.from);
-    const yearOn = !o.from && o.year === String(vy);
-    return `<button type="button" class="dd-mon${sel ? " sel" : inR || yearOn ? " in" : ""}${n ? "" : " empty"}" data-act="log-month" data-ym="${ym}"${ym > nowYm ? " disabled" : ""} aria-pressed="${!!(sel || inR || yearOn)}" aria-label="${esc(`${capMonth(i)} ${vy}, ${n === 1 ? "1 post" : `${n} poster`}`)}"><b>${esc(mn)}</b><small>${n || ""}</small></button>`;
-  }).join("");
-  const nTot = pool.filter((e) => inPeriod(e.date)).length;
-  const periods = `<p class="dd-h">Period</p>
-    <div class="dd-quick">
-      <button type="button" class="chip-btn" data-act="log-all-time" aria-pressed="${!periodOn()}">Hela tiden</button>
-      <button type="button" class="chip-btn" data-act="log-year" data-y="${vy}" aria-pressed="${!o.from && o.year === String(vy)}">Hela ${vy}</button>
-    </div>
-    <div class="dd-year">
-      <button type="button" class="icon-btn" data-act="log-yr" data-d="-1" aria-label="Föregående år"${vy <= firstYear ? " disabled" : ""}>${icon("back", 16)}</button>
-      <b>${vy}</b>
-      <button type="button" class="icon-btn" data-act="log-yr" data-d="1" aria-label="Nästa år"${vy >= thisYear ? " disabled" : ""}>${icon("next", 16)}</button>
-    </div>
-    <div class="dd-months">${tiles}</div>
-    <p class="dd-note">${periodOn() ? `${nTot === 1 ? "1 post" : `${nTot} poster`} för ${esc(periodLabel())}` : "Tryck på en månad. Tryck på en till för att välja alla månader mellan dem."}</p>`;
+  const pool = [...carEntries(), ...tripRowsFor(keys)].filter((e) => !keys || keys.some((k) => matchKey(e, k)));
   // Vem: varje person i hushållet. Tryck på raden = bara den personen, kryssrutan = flera.
   const mem = S.house?.members || [];
   const ms = o.members || [];
   const people = mem.length > 1 ? `<p class="dd-h">Vem</p>${mem.map((m) => {
-    const n = pool.filter((e) => inPeriod(e.date) && e.createdBy === m).length;
+    const n = pool.filter((e) => e.createdBy === m).length;
     const on = ms.includes(m), nm = memberName(m) + (m === uid() ? " (du)" : "");
     return `<div class="dd-row"><button type="button" class="dd-item" role="menuitemradio" data-act="log-member" data-m="${esc(m)}" aria-checked="${on && ms.length === 1}"><span class="dd-av" aria-hidden="true">${esc((memberName(m)[0] || "?").toUpperCase())}</span><span data-notr>${esc(nm)}</span><span class="n">${n}</span></button><button type="button" class="dd-check" role="menuitemcheckbox" data-act="log-member-check" data-m="${esc(m)}" aria-checked="${on}" aria-label="Visa även ${esc(memberName(m))}"><span class="dd-box">${on ? icon("tick", 14) : ""}</span></button></div>`;
   }).join("")}` : "";
-  const more = periods + people;
+  const more = people;
   return `<div class="log-bar">
       <div class="dd-wrap${S.logDd ? " open" : ""}">
         <button class="dd-btn" type="button" data-act="log-dd" aria-haspopup="menu" aria-expanded="${!!S.logDd}">${icon(ic, 18)}<span><small>Visar</small>${esc(label)}</span>${icon("down", 16)}</button>
@@ -4887,8 +4844,8 @@ function logFilterBar() {
         }).join("")}${more}</div>` : ""}
       </div>
     </div>
-    ${o.types.length > 1 || periodOn() || ms.length ? `<div class="log-chips">${[
-      ...(o.types.length > 1 ? o.types.map((k) => typeLabel(k)) : []), periodOn() ? periodLabel() : "", ...ms.map((m) => memberName(m))].filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join("")}<button class="link" type="button" data-act="log-filter-clear">Rensa</button></div>` : ""}`;
+    ${o.types.length > 1 || ms.length ? `<div class="log-chips">${[
+      ...(o.types.length > 1 ? o.types.map((k) => typeLabel(k)) : []), ...ms.map((m) => memberName(m))].filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join("")}<button class="link" type="button" data-act="log-filter-clear">Rensa</button></div>` : ""}`;
 }
 function viewLog() {
   return `${subHeader("Allt som hänt med bilen", "Logg")}
@@ -9541,19 +9498,6 @@ const ACTIONS = {
     t = t.includes(k) ? t.filter((x) => x !== k) : [...t, k];
     o.types = t; S.filter = "alla"; refreshLog();
   },
-  "log-yr"(el) { const o = logOpt(); S.logYear = Number(S.logYear || (o.from ? o.from.slice(0, 4) : o.year) || new Date().getFullYear()) + Number(el.dataset.d); refreshLog(); },
-  "log-all-time"() { const o = logOpt(); o.year = ""; o.from = ""; o.to = ""; refreshLog(); },
-  "log-year"(el) { const o = logOpt(), y = el.dataset.y; const on = !o.from && o.year === y; o.from = ""; o.to = ""; o.year = on ? "" : y; refreshLog(); },
-  // Månadsrutorna: första trycket väljer månaden, nästa tryck på en annan månad väljer allt mellan dem,
-  // ett tryck på en vald månad tar bort valet, och ett tryck när flera är valda börjar om från den månaden.
-  "log-month"(el) {
-    const o = logOpt(), ym = el.dataset.ym;
-    o.year = "";
-    if (o.from && !o.to && ym === o.from) { o.from = ""; }
-    else if (o.from && !o.to) { const [a, b] = [o.from, ym].sort(); o.from = a; o.to = b; }
-    else { o.from = ym; o.to = ""; }
-    refreshLog();
-  },
   "log-member"(el) { const o = logOpt(); o.members = o.members?.length === 1 && o.members[0] === el.dataset.m ? [] : [el.dataset.m]; refreshLog(); },
   "log-member-check"(el) {
     const o = logOpt(), m = el.dataset.m;
@@ -9562,7 +9506,7 @@ const ACTIONS = {
     // Alla ikryssade är samma sak som inget filter.
     o.members = t.length >= (S.house?.members?.length || 0) ? [] : t; refreshLog();
   },
-  "log-filter-clear"() { S.logOpt = null; S.logYear = null; S.filter = "alla"; closeSheet(); render(); },
+  "log-filter-clear"() { S.logOpt = null; S.filter = "alla"; closeSheet(); render(); },
   "clear-search"() {
     S.query = "";
     render();
