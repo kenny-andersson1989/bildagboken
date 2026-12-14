@@ -1,6 +1,9 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Föregående år": "Previous year",
+  "Nästa år": "Next year",
+  "Tryck på en månad. Tryck på en till för att välja alla månader mellan dem.": "Tap a month. Tap another to select all months in between.",
   "Alla år": "All years",
   "Hela året": "Whole year",
   "Välj datum från–till": "Choose dates from–to",
@@ -2064,6 +2067,7 @@ export const EN = {
 
 // Mönster för texter med siffror, som "var 2 000 km eller 1 år" och "för 3 dagar sedan".
 export const EN_RULES = [
+  [/^Hela (\d{4})$/, "All of $1"],
   [/^(\d+) poster för (.+)$/, "$1 entries for $2"],
   [/^1 post för (.+)$/, "1 entry for $1"],
   [/^1 post totalt$/, "1 entry in total"],

@@ -2342,12 +2342,20 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 .dd-av { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font: 700 12.5px var(--f-body); }
 .dd-item > span.dd-av { flex: none; }
 .dd-item > span.dd-av + span { flex: 1; min-width: 0; }
-/* Period i loggens meny: År och Månad bredvid varandra, och ett eget datumintervall. */
-.dd-period { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 8px 6px; }
-.dd-sel { display: grid; gap: 4px; min-width: 0; }
-.dd-sel > span { font: 600 12px var(--f-body); color: var(--ink-2); padding-left: 4px; }
-.dd-sel select, .dd-sel input { width: 100%; min-width: 0; height: 44px; }
-.dd-sel select:disabled { opacity: .5; }
-.dd-range { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font: 500 14px var(--f-body); color: var(--ink); cursor: pointer; }
-.dd-range input { width: 20px; height: 20px; accent-color: var(--accent); }
+/* Period i loggens meny: snabbval, årtal med pilar och tolv månadsrutor. */
+.dd-quick { display: flex; gap: 6px; padding: 2px 8px 4px; }
+.dd-year { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; }
+.dd-year b { font: 700 17px var(--f-display); }
+.dd-year .icon-btn { width: 38px; height: 38px; }
+.dd-year .icon-btn:disabled { opacity: .3; }
+.dd-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 2px 8px 6px; }
+.dd-mon { display: grid; gap: 1px; place-items: center; padding: 8px 0 6px; min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--input); color: var(--ink); cursor: pointer; font: inherit; }
+.dd-mon b { font: 600 14px var(--f-body); }
+.dd-mon small { font: 500 11px var(--f-body); color: var(--ink-3, var(--ink-2)); min-height: 13px; font-variant-numeric: tabular-nums; }
+.dd-mon.empty b { color: var(--ink-3, var(--ink-2)); font-weight: 500; }
+.dd-mon:disabled { opacity: .35; cursor: default; }
+.dd-mon.in { background: var(--accent-soft); border-color: transparent; }
+.dd-mon.in b { color: var(--accent-text); }
+.dd-mon.sel { background: var(--accent); border-color: var(--accent); }
+.dd-mon.sel b, .dd-mon.sel small { color: var(--accent-ink); }
 .dd-note { margin: 2px 12px 6px; font-size: 12.5px; color: var(--ink-3, var(--ink-2)); }
