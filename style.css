@@ -2338,3 +2338,8 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 .dd-av { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font: 700 12.5px var(--f-body); }
 .dd-item > span.dd-av { flex: none; }
 .dd-item > span.dd-av + span { flex: 1; min-width: 0; }
+
+/* Loggens meny: ett osynligt lager fångar tryck utanför menyn, så att menyn stängs utan att något bakom aktiveras.
+   Menyn längst ner ligger över lagret och fungerar som vanligt. */
+.dd-backdrop { position: fixed; inset: 0; z-index: 4; background: transparent; }
+.dd-wrap.open { z-index: 31; }
