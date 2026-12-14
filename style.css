@@ -2322,3 +2322,8 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 @media (max-width: 899px) {
   .nav-inner > .fab { width: 50px; height: 50px; margin-top: 0; box-shadow: 0 6px 16px -6px var(--accent); }
 }
+/* Samma avstånd (14 px) mellan delarna överallt: filterraden i Logg och flikarna i Resor har ingen egen marginal,
+   och första rubriken i loggen (Kommande eller månaden) hamnar lika långt ner som rubrikerna mellan månaderna. */
+.log-bar { margin-bottom: 0; }
+.trip-tabs { margin: 0; }
+.log-list > .month:first-child { margin-top: 2px; }
