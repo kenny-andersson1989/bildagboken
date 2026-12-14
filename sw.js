@@ -1,5 +1,5 @@
 // Service worker: gör att appen startar även utan nät och kan visa notiser.
-const CACHE = "bildagboken-v368";
+const CACHE = "bildagboken-v369";
 const SHELL = [
   "./",
   "./index.html",
@@ -93,13 +93,13 @@ self.addEventListener("push", (event) => {
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     tag: d.tag || undefined,
-    data: { url: d.url || "./#aviseringar" },
+    data: { url: d.url || "./#logg" },
   }));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "./#aviseringar";
+  const url = (event.notification.data && event.notification.data.url) || "./#logg";
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {

@@ -218,7 +218,7 @@ exports.nyLogg = onDocumentCreated("households/{hid}/entries/{eid}", async (even
   // Sträckor sparas i mil men visas i km.
   const odo = e.type === "matare" && e.odometer != null ? ` · ${Math.round(e.odometer * 10).toLocaleString("sv-SE")} km` : "";
   await send(hid, tokens, {
-    tag: `entry-${event.params.eid}`, url: "./#aviseringar",
+    tag: `entry-${event.params.eid}`, url: "./#logg",
     sv: { title: "Bildagboken", body: `${who} ${LOGGED.sv[e.type] || "loggade något"}${amount}${odo}` },
     en: { title: "Bildagboken", body: `${who === "Någon" ? "Someone" : who} ${LOGGED.en[e.type] || "logged something"}${amount}${odo}` },
   });
