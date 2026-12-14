@@ -4493,7 +4493,7 @@ function cardsSettingsCard(view = "oversikt") {
     <div class="seg" role="group" aria-label="Sida" style="margin-bottom:12px">
       ${Object.entries(CARD_VIEWS).map(([k, x]) => `<button type="button" data-act="cards-view" data-v="${k}" aria-pressed="${k === view}">${esc(x.title)}</button>`).join("")}
     </div>
-    <p class="muted">Välj vilka kort som syns. Håll i handtaget och dra för att ändra ordningen.${view === "oversikt" ? " Du kan också hålla fingret på ett kort direkt på sidan." : ""} Gäller den här telefonen.</p>
+    <p class="muted">Välj vilka kort som syns. Håll i handtaget och dra för att ändra ordningen.${view === "oversikt" ? " Du kan också hålla fingret på ett kort direkt på sidan." : ""}</p>
     <div class="card-order" data-view="${view}">${order.map((k) => `<div class="card-row" data-key="${k}">
       <label class="check"><input type="checkbox" data-act="card-toggle" data-view="${view}" data-id="${k}"${hidden.includes(k) ? "" : " checked"}> ${esc(v.names[k])}</label>
       <button class="drag-handle" type="button" data-id="${k}" aria-label="Flytta ${esc(v.names[k])}. Dra, eller använd piltangenterna.">${icon("grip", 20)}</button>
