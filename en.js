@@ -1,6 +1,20 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Tema": "Theme",
+  "Genvägar": "Shortcuts",
+  "Dina uppgifter": "Your data",
+  "Papperskorg": "Trash",
+  "Admin": "Admin",
+  "Hushåll": "Household",
+  "Ingår inte": "Not included",
+  "Påslagna": "On",
+  "Inte påslagna": "Not on",
+  "Ordning och kort på sidorna": "Order and cards on the pages",
+  "Logga med ett tryck från hemskärmen": "Log with one tap from the Home Screen",
+  "Ladda ner loggen, integritet": "Download the log, privacy",
+  "Borttaget de senaste 30 dagarna": "Deleted in the last 30 days",
+  "Testläge och användare": "Test mode and users",
   "Föregående år": "Previous year",
   "Nästa år": "Next year",
   "Tryck på en månad. Tryck på en till för att välja alla månader mellan dem.": "Tap a month. Tap another to select all months in between.",
@@ -2067,6 +2081,8 @@ export const EN = {
 
 // Mönster för texter med siffror, som "var 2 000 km eller 1 år" och "för 3 dagar sedan".
 export const EN_RULES = [
+  [/^(.+) · (\d+) personer$/, "$1 · $2 people"],
+  [/^(.+) · 1 person$/, "$1 · 1 person"],
   [/^Hela (\d{4})$/, "All of $1"],
   [/^(\d+) poster för (.+)$/, "$1 entries for $2"],
   [/^1 post för (.+)$/, "1 entry for $1"],

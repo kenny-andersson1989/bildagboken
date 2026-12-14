@@ -2349,3 +2349,10 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
   .top.has-back .top-actions .trips-btn, .top.has-back .top-actions .glenn-btn { display: none; }
   .top.has-back .hello { min-width: 0; }
 }
+
+/* Kugghjulets meny uppe till höger: inställningarnas delar. */
+.set-pop-wrap { position: relative; }
+.set-pop-wrap .set-pop { left: auto; right: 0; top: calc(100% + 8px); width: 250px; max-height: min(75vh, 560px); }
+.set-pop-sep { height: 1px; background: var(--line); margin: 4px 10px; }
+.set-pop .dd-item[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.set-chev { color: var(--ink-3, var(--ink-2)); font-size: 20px; }
