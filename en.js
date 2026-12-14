@@ -1,6 +1,8 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Tema och språk": "Theme and language",
+  "Konto och data": "Account and data",
   "Tema": "Theme",
   "Genvägar": "Shortcuts",
   "Dina uppgifter": "Your data",
@@ -2081,6 +2083,7 @@ export const EN = {
 
 // Mönster för texter med siffror, som "var 2 000 km eller 1 år" och "för 3 dagar sedan".
 export const EN_RULES = [
+  [/^(.+) · papperskorg$/, "$1 · trash"],
   [/^(.+) · (\d+) personer$/, "$1 · $2 people"],
   [/^(.+) · 1 person$/, "$1 · 1 person"],
   [/^Hela (\d{4})$/, "All of $1"],
