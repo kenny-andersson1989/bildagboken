@@ -2327,7 +2327,9 @@ function render() {
   if (!S.cars.length) return renderCarSetup();
   // Den valda bilen kan ha lagts i papperskorgen (eller tagits bort) på en annan telefon.
   if (!car()) S.carId = S.cars.find((c) => c.id === pref.get("car"))?.id || S.cars[0].id;
-  const views = { oversikt: viewOverview, logg: viewLog, ekonomi: viewEconomy, bilen: viewCar, resor: viewTrips, aviseringar: viewNotifications, installningar: viewSettings, admin: viewAdmin };
+  // Aviseringar finns inte längre: det nya syns i Logg (siffran på Logg och "Ny" på posterna). Gamla länkar, till exempel från notiser, går dit.
+  if (S.view === "aviseringar") { S.view = "logg"; try { history.replaceState(history.state, "", "#logg"); } catch { /* adressen ligger kvar */ } }
+  const views = { oversikt: viewOverview, logg: viewLog, ekonomi: viewEconomy, bilen: viewCar, resor: viewTrips, installningar: viewSettings, admin: viewAdmin };
   // Inställningarnas undersidor: #installningar/tema och så vidare.
   if (S.view.startsWith("installningar/")) { const old = { sprak: "tema", uppgifter: "konto", papperskorg: "konto" }[S.view.split("/")[1]]; if (old) S.view = `installningar/${old}`; const sec = S.view.split("/")[1]; if (setSections().some((x) => x.k === sec)) views[S.view] = () => viewSettings(sec); else S.view = "installningar"; }
   if (S.view === "resor" && !tripsVisible()) S.view = "oversikt";
@@ -2343,13 +2345,23 @@ function render() {
   if (tsb && !sheet.hidden) { const html = tripSetBody(tsb.dataset.k); if (tsb.innerHTML !== html) tsb.innerHTML = html; }
   // Första gången i Resor i iPhone-appen: välj hur resor ska startas.
   if (S.view === "resor" && !locked && autoAvailable() && !pref.get("tripGuide") && sheet.hidden) setTimeout(() => { if (sheet.hidden && S.view === "resor") tripGuideSheet(); }, 400);
-  // Antal nya aviseringar även i sidomenyn på datorn.
-  const n = unseenFromOthers().length;
-  const bell = nav.querySelector('[data-go="aviseringar"]');
-  if (bell) {
-    bell.querySelector(".badge")?.remove();
-    if (n) bell.insertAdjacentHTML("beforeend", `<span class="badge">${n > 9 ? "9+" : n}</span>`);
-    bell.setAttribute("aria-label", `Aviseringar${n ? `, ${n} nya` : ""}`);
+  // Logg: när man kommer dit sparas tiden, så att siffran försvinner. "Ny" på posterna räknas från förra besöket.
+  if (S.view === "logg" && S.house && S.seenView !== "logg") {
+    S.logSeenAt = lastSeenMs();
+    if (unseenFromOthers().length) {
+      S.house.memberInfo = { ...(S.house.memberInfo || {}), [uid()]: { ...myInfo(), lastSeen: Date.now() } };
+      updateDoc(doc(db, "households", S.hid), { [`memberInfo.${uid()}.lastSeen`]: serverTimestamp() }).catch(() => {});
+    }
+  }
+  if (S.view !== "logg") S.logSeenAt = null;
+  if (S.house) S.seenView = S.view;
+  // Antal nya poster från de andra i hushållet, på Logg i menyn (mobil och dator).
+  const n = S.view === "logg" ? 0 : unseenFromOthers().length;
+  const logTab = nav.querySelector('[data-go="logg"]');
+  if (logTab) {
+    logTab.querySelector(".badge")?.remove();
+    if (n) logTab.insertAdjacentHTML("beforeend", `<span class="badge">${n > 9 ? "9+" : n}</span>`);
+    logTab.setAttribute("aria-label", `Logg${n ? `, ${n} nya` : ""}`);
   }
   ensureCarImage(car());
   // Vädret för Glenns bakgrund och kläder: en gång när appen öppnas, sedan varje halvtimme.
@@ -3347,10 +3359,12 @@ function feedAct(e) {
 // (till exempel gamla servicar som förs in i efterhand). De finns kvar i loggen och i aviseringslistan.
 const isRecentDate = (e) => !e.date || e.date >= ymd(new Date(Date.now() - 30 * 864e5));
 
+// Det andra i hushållet har loggat eller bokat sedan jag var i Logg sist (det som syns i Logg).
 function unseenFromOthers() {
   const seen = lastSeenMs();
-  return [...S.entries.filter(isRecentDate), ...bookingFeed()].filter((e) => e.createdBy !== uid() && tsMs(e.createdAt) > seen);
+  return [...S.entries.filter(isRecentDate), ...bookingFeed().filter((x) => x._booking)].filter((e) => e.createdBy && e.createdBy !== uid() && tsMs(e.createdAt) > seen);
 }
+const isNewForMe = (by, at) => !!by && by !== uid() && S.view === "logg" && tsMs(at) > (S.logSeenAt ?? lastSeenMs());
 
 function headerMain() {
   const d = new Date();
@@ -3376,7 +3390,6 @@ function topActions() {
   return `<div class="top-actions">
       ${tripsBtn}
       ${chatOn() || plusOnSale() ? `<button class="icon-btn ai-btn glenn-btn" type="button" data-act="chat" aria-label="Fråga Glenn">${glennFig(`<img class="glenn-av" src="${glennSrc("base")}" alt="" width="44" height="44">`, false, "gfig-av gfig-btn")}</button>` : ""}
-      <button class="icon-btn" type="button" data-go="aviseringar"${on("aviseringar")} aria-label="Aviseringar${n ? `, ${n} nya` : ""}">${icon("bell")}${n ? `<span class="badge">${n > 9 ? "9+" : n}</span>` : ""}</button>
       <div class="set-pop-wrap">
         <button class="icon-btn" type="button" data-act="set-menu"${S.view.startsWith("installningar") ? ` aria-current="page"` : ""} aria-haspopup="menu" aria-expanded="${!!S.setDd}" aria-label="Inställningar">${icon("gear")}</button>
         ${S.setDd ? `<div class="dd-backdrop" aria-hidden="true"></div><div class="dd-menu set-pop" role="menu">${setSections().map((x, i, a) => `${i && a[i - 1].g !== x.g ? `<div class="set-pop-sep"></div>` : ""}<button type="button" class="dd-item" role="menuitem" data-go="installningar/${x.k}"${S.view === `installningar/${x.k}` ? ` aria-checked="true"` : ""}>${icon(x.ic, 18)}<span>${esc(x.t)}</span></button>`).join("")}</div>` : ""}
@@ -4653,7 +4666,7 @@ function upcomingHtml(q) {
     return `<button class="entry log-row" type="button" data-act="open-booking" data-id="${esc(r.id)}">
       ${logTile(b?.date, hot)}
       <span class="dl-ic${hot ? " hot" : ""}">${icon("calendar", 20)}</span>
-      <span><span class="t">${esc(r.kollTitle)}</span><span class="d"><b class="${hot ? "hot-t" : ""}">${esc(r.group)}</b>${r.kollSub ? ` · ${esc(r.kollSub)}` : ""}</span></span>
+      <span><span class="t">${esc(r.kollTitle)}${isNewForMe(b?.createdBy, b?.createdAt) ? ` <span class="new-pill">Ny</span>` : ""}</span><span class="d"><b class="${hot ? "hot-t" : ""}">${esc(r.group)}</b>${r.kollSub ? ` · ${esc(r.kollSub)}` : ""}</span></span>
       <span class="amt chev">›</span>
     </button>`;
   }).join("");
@@ -4693,7 +4706,7 @@ function entryRow(e, fromCat = null) {
   return `<button class="entry log-row" type="button" data-act="open-entry" data-id="${esc(e.id)}"${fromCat ? ` data-cat="${esc(fromCat)}"` : ""}>
     ${logTile(e.date)}
     ${e.type === "brev" ? `<span class="dl-ic brev-ic"><img src="${glennSrc("base")}" alt="" width="36" height="36"></span>` : `<span class="dl-ic">${icon(entryIcon(e), 20)}</span>`}
-    <span><span class="t">${esc(entryTitle(e))}</span>${sub || !mine ? `<span class="d">${mine ? "" : `<span class="who">${esc(whoName(e.createdBy))}</span> `}${esc(sub)}</span>` : ""}</span>
+    <span><span class="t">${esc(entryTitle(e))}${isNewForMe(e.createdBy, e.createdAt) ? ` <span class="new-pill">Ny</span>` : ""}</span>${sub || !mine ? `<span class="d">${mine ? "" : `<span class="who">${esc(whoName(e.createdBy))}</span> `}${esc(sub)}</span>` : ""}</span>
     <span class="amt">${e.amount != null ? `${fmtKr(e.amount)} kr` : e.type === "matare" && e.odometer != null ? `${fmtKm(e.odometer)}` : ""}</span>
   </button>`;
 }
@@ -5195,35 +5208,6 @@ function viewCar() {
       : `<p class="hint">${esc(`Bara hushållets ägare, ${memberName(ownerUid())}, kan ta bort bilen.`)}</p>`}</div>`, "bilen");
 }
 
-function viewNotifications() {
-  const seen = lastSeenMs();
-  const c = car();
-  const fl = fuelPct(c.fuelLevel);
-  const reminders = [
-    ...(fl != null && fl <= 25 ? [{ icon: "fuel", title: "Tanka snart", sub: `Bränslet är på ${pctText(fl).toLowerCase()}`, group: "Nu", level: "urgent", days: 0 }] : []),
-    ...bookingRows(c).filter((b) => b.days <= 1),
-    ...deadlines(c).filter((d) => d.level === "urgent"),
-    ...allItemStatus(c).filter((s) => !s.unknown && s.level === "urgent").map((s) => ({ icon: "wrench", title: `Dags för ${s.item.name.toLowerCase()}`, sub: s.label, group: "Nu", level: "urgent", days: 0, act: "edit-item", id: s.item.id })),
-  ];
-  const feed = [...S.entries, ...bookingFeed()].sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).slice(0, 40);
-  const perm = NATIVE ? (pref.get("pushPerm") || "default") : "Notification" in window ? Notification.permission : "unsupported";
-  return `${subHeader("Det ni gjort med bilen", "Aviseringar", true)}
-    ${!pushOn() && perm !== "denied" ? `<div class="card"><h2>Få notiser i telefonen</h2><p class="muted">Påminnelser om bokade tider och datum, och en notis när någon av de andra loggar något. Även när appen är stängd.</p><div class="ask"><button class="btn-soft" type="button" data-act="enable-notif">Slå på notiser</button></div></div>` : ""}
-    ${reminders.length ? `<div class="card"><h2>Påminnelser</h2>${kollListHtml(reminders)}</div>` : ""}
-    <div class="card">
-      ${feed.length ? feed.map((e) => {
-        const mine = e.createdBy === uid();
-        const isNew = !mine && tsMs(e.createdAt) > seen;
-        const otherCar = S.cars.length > 1 ? carName(S.cars.find((x) => x.id === e.carId)) : "";
-        const [act, id] = feedAct(e);
-        return `<button class="entry" type="button" data-act="${act}" data-id="${esc(id)}" data-car="${esc(e.carId)}">
-          <span class="avatar${mine ? " me" : ""}">${esc((mine ? myName() : memberName(e.createdBy)).slice(0, 1).toUpperCase())}</span>
-          <span><span class="t">${esc(activityText(e))}</span><span class="m">${esc(timeAgo(tsMs(e.createdAt)))}${otherCar ? ` · ${esc(otherCar)}` : ""}</span></span>
-          <span>${isNew ? `<span class="new-pill">Ny</span>` : ""}</span>
-        </button>`;
-      }).join("") : `<div class="empty"><b>Inget här än</b>När någon av er loggar något syns det här.</div>`}
-    </div>`;
-}
 
 // Inställningarna i delar. Kugghjulet uppe till höger visar dem som en meny, och varje del är en egen sida
 // (#installningar/tema …). På datorn, och på #installningar utan del, visas en lista med delarna.
@@ -8917,9 +8901,6 @@ function setView(v) {
   if (location.hash !== "#" + v) history.replaceState(history.state, "", "#" + v);
   render();
   window.scrollTo(0, 0);
-  if (v === "aviseringar" && S.hid) {
-    updateDoc(doc(db, "households", S.hid), { [`memberInfo.${uid()}.lastSeen`]: serverTimestamp() }).catch(() => {});
-  }
 }
 
 async function copyText(text) {
