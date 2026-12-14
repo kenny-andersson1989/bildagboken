@@ -2339,11 +2339,7 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 .dd-item > span.dd-av { flex: none; }
 .dd-item > span.dd-av + span { flex: 1; min-width: 0; }
 
-/* Loggens meny: posterna bakom menyn blir suddiga, men rubriken, knapparna uppe och menyn längst ner är skarpa.
-   Ett osynligt lager fångar tryck utanför menyn, så att menyn stängs utan att något bakom aktiveras.
+/* Loggens meny: ett osynligt lager fångar tryck utanför menyn, så att menyn stängs utan att något bakom aktiveras.
    Menyn längst ner ligger över lagret och fungerar som vanligt. */
 .dd-backdrop { position: fixed; inset: 0; z-index: 4; background: transparent; }
 .dd-wrap.open { z-index: 31; }
-#app .log-list, #app .log-chips { transition: filter .18s ease-out, opacity .18s ease-out; }
-#app:has(.dd-wrap.open) .log-list, #app:has(.dd-wrap.open) .log-chips { filter: blur(6px); opacity: .55; }
-@media (prefers-reduced-motion: reduce) { #app .log-list, #app .log-chips { transition: none; } }
