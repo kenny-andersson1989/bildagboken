@@ -2356,3 +2356,14 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 .set-pop-sep { height: 1px; background: var(--line); margin: 4px 10px; }
 .set-pop .dd-item[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .set-chev { color: var(--ink-3, var(--ink-2)); font-size: 20px; }
+
+/* Bilväljaren ovanför rubriken (ersätter raden med bilknappar). */
+.carpick-wrap { position: relative; display: inline-block; margin-bottom: 2px; }
+.carpick-wrap.open { z-index: 31; }
+.carpick { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 0; border: 0; background: none; cursor: pointer; font: 600 13.5px var(--f-body); color: var(--accent-text); }
+.carpick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carpick svg:last-child { flex: none; transition: transform .15s; }
+.carpick-wrap.open .carpick svg:last-child { transform: rotate(180deg); }
+.carpick-pop { left: 0; right: auto; top: calc(100% + 6px); width: 260px; max-height: min(70vh, 520px); }
+.carpick-pop .dd-item[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.carpick-pop .carpick-add, .carpick-pop .carpick-add svg { color: var(--accent-text); }
