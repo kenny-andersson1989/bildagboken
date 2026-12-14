@@ -4235,11 +4235,11 @@ function viewOverview() {
 
 // Korten på Översikt i den ordning man valt under Inställningar, utan de man har dolt.
 const CARD_NAMES = { koll: "På gång", todo: "Att göra", recent: "Senaste aktivitet", maint: "Underhåll", eco: "Ekonomi", tips: "Tips" };
-// Korten som går att flytta, per vy. Översikt sparas under "cards" (som förut) och Bilen under "cards.bilen".
+// Korten som går att flytta, per vy, i samma ordning som menyn längst ner. Översikt sparas under "cards" (som förut) och Bilen under "cards.bilen".
 const CARD_VIEWS = {
-  oversikt: { names: CARD_NAMES, pref: "cards", title: "Översikten" },
-  bilen: { get names() { return { upp: "Uppgifter", maint: "Underhåll", dack: "Däck", media: "Servicebok", slap: "Släpvagn" }; }, pref: "cards.bilen", title: "Bilen" },
+  oversikt: { names: CARD_NAMES, pref: "cards", title: "Översikt" },
   ekonomi: { names: { month: "Kostnad per månad", year: "Hela året", compare: "Prognos och jämförelse", rec: "Återkommande kostnader", tank: "Tankningar", facts: "Bilåret i siffror" }, pref: "cards.ekonomi", title: "Ekonomi" },
+  bilen: { get names() { return { upp: "Uppgifter", maint: "Underhåll", dack: "Däck", media: "Servicebok", slap: "Släpvagn" }; }, pref: "cards.bilen", title: "Bilen" },
 };
 function cardPrefs(view = "oversikt") {
   const v = CARD_VIEWS[view];
@@ -4331,7 +4331,7 @@ let arranging = null;      // vilken vy som är i flyttläge
 let suppressTimer = null;
 function suppressNextClick() { suppressClick = true; clearTimeout(suppressTimer); suppressTimer = setTimeout(() => { suppressClick = false; }, 450); }
 let pressTimer = null, pressStart = null, dragCard = null, suppressClick = false;
-const ARRANGE_VIEWS = { oversikt: "view-oversikt", bilen: "view-bilen", ekonomi: "view-ekonomi" };
+const ARRANGE_VIEWS = { oversikt: "view-oversikt", ekonomi: "view-ekonomi", bilen: "view-bilen" };
 function enterArrange(view) {
   arranging = view;
   document.body.classList.add("arranging");
