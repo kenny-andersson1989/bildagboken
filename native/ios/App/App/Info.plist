@@ -102,6 +102,10 @@
 	<string>Bilder väljs för att spara kvitton, dokument och foton på bilen.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Platsen används för att föreslå närmaste verkstad, station eller tvätt, och för körjournalen.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Bildagboken lägger in bokade tider och datum i din kalender när du ber om det.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Bildagboken lägger in bokade tider och datum i din kalender när du ber om det.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Med automatisk körjournal mäter appen dina bilresor även när den är stängd, så att de hamnar i körjournalen utan att du behöver trycka. Du kan stänga av det under Bilen.</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>

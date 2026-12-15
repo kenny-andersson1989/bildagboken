@@ -3,6 +3,9 @@ import Capacitor
 import WidgetKit
 import Speech
 import AVFoundation
+import EventKit
+import EventKitUI
+import CoreLocation
 
 // Tar emot det som widgeten ska visa från webbappen (WidgetData.set i app.js) och sparar det
 // i den delade App Group-lagringen, där widgeten läser det.
@@ -19,6 +22,62 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
         UserDefaults(suiteName: "group.se.bildagboken.app")?.set(json, forKey: "widget")
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
+    }
+}
+
+// Lägg till i kalendern: iPhones egen ruta för en ny händelse, ifylld från webbappen (CalendarEvent.add).
+// Från iOS 17 behövs ingen tillgång till kalendern för rutan, eftersom iOS sparar händelsen själv.
+// Webbvyn i appen kan inte öppna en kalenderfil (.ics), så därför behövs det här.
+@objc(CalendarEventPlugin)
+public class CalendarEventPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelegate {
+    public let identifier = "CalendarEventPlugin"
+    public let jsName = "CalendarEvent"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "add", returnType: CAPPluginReturnPromise)
+    ]
+    private let store = EKEventStore()
+    private var pending: CAPPluginCall?
+
+    @objc func add(_ call: CAPPluginCall) {
+        let show = { DispatchQueue.main.async { self.present(call) } }
+        if #available(iOS 17.0, *) { show(); return }
+        store.requestAccess(to: .event) { ok, _ in
+            if ok { show() } else { DispatchQueue.main.async { call.reject("Kalendern är inte tillåten.", "denied") } }
+        }
+    }
+
+    private func present(_ call: CAPPluginCall) {
+        let ev = EKEvent(eventStore: store)
+        ev.title = call.getString("title") ?? "Bildagboken"
+        let start = Date(timeIntervalSince1970: (call.getDouble("start") ?? Date().timeIntervalSince1970 * 1000) / 1000)
+        ev.startDate = start
+        ev.endDate = Date(timeIntervalSince1970: (call.getDouble("end") ?? start.timeIntervalSince1970 * 1000 + 3600000) / 1000)
+        ev.isAllDay = call.getBool("allDay") ?? false
+        ev.notes = call.getString("notes")
+        if let loc = call.getString("location"), !loc.isEmpty {
+            ev.location = loc
+            if let lat = call.getDouble("lat"), let lon = call.getDouble("lon") {
+                let sl = EKStructuredLocation(title: call.getString("placeTitle") ?? loc)
+                sl.geoLocation = CLLocation(latitude: lat, longitude: lon)
+                sl.radius = 100
+                ev.structuredLocation = sl
+            }
+        }
+        if let off = call.getDouble("alarm") { ev.addAlarm(EKAlarm(relativeOffset: off)) }
+        ev.calendar = store.defaultCalendarForNewEvents
+        let vc = EKEventEditViewController()
+        vc.eventStore = store
+        vc.event = ev
+        vc.editViewDelegate = self
+        pending = call
+        guard let top = bridge?.viewController else { call.reject("Ingen vy.", "failed"); return }
+        top.present(vc, animated: true)
+    }
+
+    public func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
+        controller.dismiss(animated: true)
+        pending?.resolve(["saved": action == .saved])
+        pending = nil
     }
 }
 
@@ -135,6 +194,7 @@ class BridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(TripTrackerPlugin())
         bridge?.registerPluginInstance(TripActivityPlugin())
         bridge?.registerPluginInstance(SpeechInputPlugin())
+        bridge?.registerPluginInstance(CalendarEventPlugin())
         // Knapparna Tjänst och Privat i notisen efter en automatisk resa.
         bridge?.notificationRouter.localNotificationHandler = TripTracker.shared
     }

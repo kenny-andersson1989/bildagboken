@@ -1,6 +1,10 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Uppdatera appen i App Store för att kunna lägga in i kalendern.": "Update the app in the App Store to add to the calendar.",
+  "Inlagd i kalendern": "Added to the calendar",
+  "Kalendern är inte tillåten. Slå på den under Inställningar → Bildagboken.": "The calendar isn't allowed. Turn it on under Settings → Bildagboken.",
+  "Det gick inte att lägga in i kalendern.": "It could not be added to the calendar.",
   "Automatisk resa pausad": "Automatic trip paused",
   "Inget räknas medan resan är pausad. Tryck på Fortsätt när du kör vidare, eller Avsluta så sparas resan.": "Nothing is counted while the trip is paused. Tap Continue when you drive on, or End and the trip is saved.",
   "Avsluta resan": "End trip",
