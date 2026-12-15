@@ -4217,7 +4217,7 @@ function viewOverview() {
         <span><span class="dl-t">${esc(x.item.name)}</span><span class="dl-s">${esc(itemSubText(x))}</span>${wearBar(x)}</span>
         <span class="pill ${x.level}">${esc(x.label)}</span></button>`).join("")}</div>
       ${known.length > 3 ? `<button class="link" type="button" data-act="toggle-maint" style="margin-top:10px">${S.maintAll ? "Visa färre" : `Visa ${known.length - 3} till`}</button>` : ""}
-      ${unknownCount && pref.get("maintHintHidden." + c.id) !== String(unknownCount) ? `<div class="ask"><button class="btn-soft" type="button" data-act="edit-items">Fyll i underhåll (${unknownCount} kvar)</button><button class="link" type="button" data-act="hide-maint-hint" data-n="${unknownCount}">Dölj</button></div>` : ""}
+      ${unknownCount && pref.get("maintHintHidden." + c.id) !== String(unknownCount) ? `<div class="ask"><button class="btn-soft" type="button" data-act="maint-unknown">Fyll i underhåll (${unknownCount} kvar)</button><button class="link" type="button" data-act="hide-maint-hint" data-n="${unknownCount}">Dölj</button></div>` : ""}
     </article>`);
   }
 
@@ -8637,7 +8637,20 @@ const LAST_LABEL = { ac: "Senaste service" };
 const CHECK_ITEMS = new Set(["batteri", "torkare", "luftfilter", "kupefilter"]);
 const checkExtension = (item) => ({ months: item.months ? 12 : null, mil: item.mil ? Math.max(500, Math.round(item.mil / 4 / 100) * 100) : null });
 // En underhållspunkt: status, alla loggade byten (ikryssade eller skrivna i Annat som byttes) och knappar för att logga eller ändra.
-function itemSheet(id) {
+// "Fyll i underhåll": bara de punkter där appen inte vet när de byttes senast. Ett tryck öppnar punkten.
+function unknownItemsSheet() {
+  const c = car();
+  const list = allItemStatus(c).filter((x) => x.unknown);
+  if (!list.length) return itemsSheet();
+  openSheet("Fyll i underhåll", `
+    <p class="hint" style="margin-top:0">${esc(list.length === 1 ? "Appen vet inte när det här byttes senast. Fyll i det, så räknar appen ut när det är dags nästa gång." : "Appen vet inte när de här byttes senast. Fyll i dem, så räknar appen ut när det är dags nästa gång.")}</p>
+    <div class="rows">${list.map((x) => `<button class="dl as-btn" type="button" data-act="edit-item" data-id="${esc(x.item.id)}" data-back="maint-unknown">
+      <span class="dl-ic">${icon(partIcon(x.item.name, x.item.id), 20)}</span>
+      <span><span class="dl-t">${esc(x.item.name)}</span><span class="dl-s">${esc(x.noInterval ? "Inget intervall ifyllt" : x.noOdo ? "Mätarställningen saknas" : `${LAST_LABEL[x.item.id] || "Senast bytt"}: okänt`)}</span></span>
+      <span class="set-chev" aria-hidden="true">›</span></button>`).join("")}</div>
+    <div class="form" style="margin-top:14px"><button class="btn ghost block" type="button" data-act="edit-items">Ändra alla punkter och intervall</button></div>`);
+}
+function itemSheet(id, opts = {}) {
   const c = car();
   const item = (c.items || []).find((i) => i.id === id);
   if (!item) return;
@@ -8652,7 +8665,9 @@ function itemSheet(id) {
   const touchAction = touch ? workOf(touch, c).find((w) => workIsItem(w, item))?.action || "bytt" : null;
   const otherWork = touch && !anyWork && !st.check && touchAction !== "bytt" && (!st.lastDate || touch.date > st.lastDate);
   const info = ITEM_INFO[item.id]?.[EN ? "en" : "sv"] || partInfo(item.name);
-  openSheet(item.name, `
+  const asking = opts.back === "maint-unknown" && st.unknown;
+  openSheet(item.name, `${asking ? `<div class="item-ask"><p>${esc(`När byttes ${item.name.toLowerCase()} senast? Tryck på Logga byte och välj datumet när det gjordes, även om det var länge sedan.`)}</p>
+      <button class="btn primary block" type="button" data-act="log-item" data-id="${esc(id)}">Logga byte</button></div>` : ""}
     <dl class="detail-list">
       <div><dt>Intervall</dt><dd>${esc(interval || "–")}</dd></div>
       ${otherWork ? `<div><dt>Senast gjort</dt><dd>${esc(`${WORK_ACTIONS[touchAction] || "Gjort"} ${fmtDate(touch.date)}`)}<br><span class="hint">Räknas inte som byte</span></dd></div>` : ""}
@@ -8664,7 +8679,7 @@ function itemSheet(id) {
         : plusLock() ? `<div><dt>Beräknat</dt><dd><button class="link" type="button" data-act="plus" data-f="forecast">Se när <span class="plus-badge">Plus</span></button></dd></div>` : "") : ""}
     </dl>
     ${wearBar(st) ? `<div style="margin-top:12px">${wearBar(st)}</div>` : ""}
-    ${info ? `<details class="more item-info" style="margin-top:16px"${st.unknown ? " open" : ""}><summary>Bra att veta</summary><ul data-notr>${info.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
+    ${info ? `<details class="more item-info" style="margin-top:16px"${st.unknown && !asking ? " open" : ""}><summary>Bra att veta</summary><ul data-notr>${info.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : ""}
     <h3 class="section-t" style="margin-top:20px">I loggen</h3>
     ${manual ? `<div class="manual-base">
       <p><b>${esc(`Ifyllt för hand: ${fmtDate(item.baseDate)}${item.baseMil != null ? ` vid ${fmtKm(item.baseMil)}` : ""}`)}</b></p>
@@ -8675,11 +8690,11 @@ function itemSheet(id) {
       ? `<div class="rows" style="margin-top:6px">${history.map((e) => entryRow(e, `item:${id}`)).join("")}</div>`
       : manual ? "" : `<p class="muted" style="margin-top:6px">Inga loggade byten än. Kryssa i ${esc(item.name.toLowerCase())} när du loggar en service eller ett eget jobb, så hamnar det här.</p>`}
     <div class="form" style="margin-top:18px">
-      <button class="btn primary block" type="button" data-act="log-item" data-id="${esc(id)}">Logga byte</button>
+      ${asking ? "" : `<button class="btn primary block" type="button" data-act="log-item" data-id="${esc(id)}">Logga byte</button>`}
       ${CHECK_ITEMS.has(id) ? `${st.check?.date === todayStr() ? `<button class="btn block check-done" type="button" disabled>${icon("check", 18)} Kontrollerat i dag</button>` : `<button class="btn block" type="button" data-act="item-checked" data-id="${esc(id)}">${icon("check", 18)} Kontrollerat – ser bra ut</button>`}
       <p class="hint" style="margin-top:-4px">${st.check?.date === todayStr() ? "Kontrollen är sparad i loggen. Blev det fel kan du ta bort den där." : esc(`Behöver inte bytas? Då får den ${checkExtension(item).months ? "ett år" : `${fmtKm(checkExtension(item).mil)}`} till från i dag, och kontrollen syns i loggen.`)}</p>` : ""}
       <button class="btn ghost block" type="button" data-act="edit-item-form" data-id="${esc(id)}">Ändra intervall</button>
-    </div>`);
+    </div>`, opts.back ? { back: opts.back } : {});
 }
 
 function recurringSheet(rid) {
@@ -10019,7 +10034,8 @@ const ACTIONS = {
     showToast("Ändringarna om bilen är sparade.");
   },
   "edit-items"() { itemsSheet(); },
-  "edit-item"(el) { itemSheet(el.dataset.id); },
+  "edit-item"(el) { itemSheet(el.dataset.id, { back: el.dataset.back || null }); },
+  "maint-unknown"() { unknownItemsSheet(); },
   "edit-item-form"(el) { itemsSheet(el.dataset.id); },
   // Logga byte: på verkstad (service) eller själv (eget jobb). Datumet kan vara bakåt i tiden.
   "log-item"(el) {

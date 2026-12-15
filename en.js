@@ -1,6 +1,12 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Fyll i underhåll": "Fill in maintenance",
+  "Appen vet inte när det här byttes senast. Fyll i det, så räknar appen ut när det är dags nästa gång.": "The app doesn't know when this was last replaced. Fill it in and the app works out when it's due next.",
+  "Appen vet inte när de här byttes senast. Fyll i dem, så räknar appen ut när det är dags nästa gång.": "The app doesn't know when these were last replaced. Fill them in and the app works out when they're due next.",
+  "Ändra alla punkter och intervall": "Edit all items and intervals",
+  "Inget intervall ifyllt": "No interval set",
+  "Mätarställningen saknas": "Odometer missing",
   "Tema och språk": "Theme and language",
   "Konto och data": "Account and data",
   "Tema": "Theme",
@@ -2083,6 +2089,8 @@ export const EN = {
 
 // Mönster för texter med siffror, som "var 2 000 km eller 1 år" och "för 3 dagar sedan".
 export const EN_RULES = [
+  [/^När byttes (.+) senast\? Tryck på Logga byte och välj datumet när det gjordes, även om det var länge sedan\.$/, "When was $1 last replaced? Tap Log replacement and choose the date it was done, even if it was long ago."],
+  [/^(Senast bytt|Senast gjord|Senast kontrollerad): okänt$/, "$1: unknown"],
   [/^Logg, (\d+) nya$/, "Log, $1 new"],
   [/^Bil: (.+)\. Byt bil eller lägg till en$/, "Car: $1. Switch car or add one"],
   [/^(.+) · papperskorg$/, "$1 · trash"],

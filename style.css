@@ -2367,3 +2367,7 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 .carpick-pop { left: 0; right: auto; top: calc(100% + 6px); width: 260px; max-height: min(70vh, 520px); }
 .carpick-pop .dd-item[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .carpick-pop .carpick-add, .carpick-pop .carpick-add svg { color: var(--accent-text); }
+
+/* Underhållspunkt öppnad från "Fyll i underhåll": frågan överst. */
+.item-ask { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-weight: 600; display: grid; gap: 10px; }
+.item-ask p { margin: 0; }
