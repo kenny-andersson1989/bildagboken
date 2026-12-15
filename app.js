@@ -3388,8 +3388,8 @@ function topActions() {
     ? `<button class="icon-btn trips-btn" type="button" data-go="resor"${on("resor")} aria-label="Resor${review ? `, ${review} att gå igenom` : tripsLocked ? ", ingår i Plus" : ""}">${icon("route")}${review ? `<span class="badge">${review > 9 ? "9+" : review}</span>` : tripsLocked ? `<span class="badge badge-plus">+</span>` : ""}</button>`
     : "";
   return `<div class="top-actions">
-      ${tripsBtn}
       ${chatOn() || plusOnSale() ? `<button class="icon-btn ai-btn glenn-btn" type="button" data-act="chat" aria-label="Fråga Glenn">${glennFig(`<img class="glenn-av" src="${glennSrc("base")}" alt="" width="44" height="44">`, false, "gfig-av gfig-btn")}</button>` : ""}
+      ${tripsBtn}
       <div class="set-pop-wrap">
         <button class="icon-btn" type="button" data-act="set-menu"${S.view.startsWith("installningar") ? ` aria-current="page"` : ""} aria-haspopup="menu" aria-expanded="${!!S.setDd}" aria-label="Inställningar">${icon("gear")}</button>
         ${S.setDd ? `<div class="dd-backdrop" aria-hidden="true"></div><div class="dd-menu set-pop" role="menu">${setSections().map((x, i, a) => `${i && a[i - 1].g !== x.g ? `<div class="set-pop-sep"></div>` : ""}<button type="button" class="dd-item" role="menuitem" data-go="installningar/${x.k}"${S.view === `installningar/${x.k}` ? ` aria-checked="true"` : ""}>${icon(x.ic, 18)}<span>${esc(x.t)}</span></button>`).join("")}</div>` : ""}
