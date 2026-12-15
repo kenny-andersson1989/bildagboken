@@ -7580,6 +7580,11 @@ function entryForm(type, e = {}, opts = {}) {
       <button class="btn primary block" type="submit">Spara</button>
     </form>`, opts.back ? { back: opts.back, backId: opts.backId } : isEdit ? { back: "open-entry", backId: e.id } : { back: opts.bookingId ? null : "new-entry" });
   if (opts.recurringId) { const lab = $("#ef-date")?.closest("label")?.querySelector("span"); if (lab) lab.textContent = "Första betalningen"; }
+  // Adressen till stället: fylls i när man väljer ett ställe i listan, och går att rätta (med förslag medan man skriver).
+  const placeIn = $("#ef-workshop") || $("#ef-place") || $("#ef-station");
+  if (placeIn && !$("#ef-addr")) {
+    placeIn.closest(".field")?.insertAdjacentHTML("afterend", field("Adress", `<input name="placeAddr" id="ef-addr" value="${esc(e.loc?.addr || "")}" placeholder="Valfritt" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="ef-addr-suggest" aria-expanded="false"><span class="suggest" id="ef-addr-suggest" role="listbox" hidden></span>`, "Fylls i när du väljer ett ställe i listan ovanför. Stämmer den inte kan du skriva rätt adress."));
+  }
   const ef = $('form[data-form="entry"]');
   if (ef) attachSuggestions(ef, type);
   renderPhotoThumbs();
@@ -7607,6 +7612,7 @@ const PLACE_FIELDS = {
   "tr-from": { input: "tr-from", box: "tr-from-suggest", search: "any" },
   "lv-to": { input: "lv-to", box: "lv-to-suggest", search: "any" },
   "pl-addr": { input: "pl-addr", box: "pl-addr-suggest", search: "any" },
+  "ef-addr": { input: "ef-addr", box: "ef-addr-suggest", search: "any" },
 };
 let placeTimer = null, placeAbort = null;
 function placeSearchSoon(kind) {
@@ -8262,7 +8268,13 @@ async function saveEntry(form) {
   const data = { type, carId: existing?.carId || c.id, date: str("date") || todayStr(), note: str("note") || null };
   try { const l = JSON.parse(str("loc") || "null"); if (l && typeof l === "object") data.loc = l; } catch { /* ingen plats */ }
   const typedPlace = str("workshop") || str("place") || str("station");
-  if (data.loc?.name && typedPlace && typedPlace !== data.loc.name) data.loc = null;
+  if (data.loc?.name && typedPlace && typedPlace !== data.loc.name) data.loc = { ...data.loc, name: typedPlace };
+  // En adress som man har skrivit själv (inte valt i listan): sparas, och kartan letar upp den när posten öppnas.
+  if (fd.has("placeAddr")) {
+    const addr = str("placeAddr");
+    if (!addr) data.loc = data.loc && !hasStreet(data.loc.addr) ? data.loc : (typedPlace ? null : data.loc);
+    else if (addr !== data.loc?.addr) data.loc = clean({ name: typedPlace || data.loc?.name || null, addr });
+  }
   data.odometer = milOf(num(fd.get("odometer")));
   if (fd.has("amount")) data.amount = num(fd.get("amount"));
   if (fd.has("handler")) data.handler = str("handler") || null;
@@ -8545,7 +8557,7 @@ async function showEntryMap(e) {
       try {
         const city = loc?.addr && !hasStreet(loc.addr) ? loc.addr : "";
         let hit = null;
-        for (const q of [name, city && `${name} ${city}`].filter(Boolean)) {
+        for (const q of [hasStreet(loc?.addr) ? loc.addr : null, name, city && `${name} ${city}`].filter(Boolean)) {
           const list = [...(await appleSearch("poi", q)), ...(await appleSearch("addr", q))];
           hit = list.find((x) => x.lat != null && hasStreet(x.addr));
           if (hit) break;
@@ -9286,9 +9298,18 @@ const ACTIONS = {
       return;
     }
     // Var-fälten i en post: namnet i fältet, och platsen sparas med posten så att kartan blir rätt.
+    if (el.dataset.kind === "ef-addr") {
+      const d = el.dataset, lat = num(d.lat), lon = num(d.lon);
+      const name = ($("#ef-workshop") || $("#ef-place") || $("#ef-station"))?.value.trim() || d.name || "";
+      set("ef-addr", d.addr || d.name);
+      set("ef-loc", lat != null && lon != null ? JSON.stringify(clean({ name, addr: d.addr || d.name || null, lat, lon })) : "");
+      hideAll();
+      return;
+    }
     if (el.dataset.kind.startsWith("ef-")) {
       const d = el.dataset;
       set(d.kind, d.name);
+      if (d.addr) set("ef-addr", d.addr);
       const lat = num(d.lat), lon = num(d.lon);
       set("ef-loc", lat != null && lon != null ? JSON.stringify(clean({ name: d.name, addr: d.addr || null, lat, lon, pid: d.pid || null })) : "");
       suggestHandler(d.kind, "ef-handler");
