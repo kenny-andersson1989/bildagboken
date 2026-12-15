@@ -1,6 +1,7 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Fylls i när du väljer ett ställe i listan ovanför. Stämmer den inte kan du skriva rätt adress.": "Filled in when you pick a place in the list above. If it's wrong you can type the right address.",
   "Protokollnummer (valfritt)": "Report number (optional)",
   "Protokollnummer": "Report number",
   "Står överst på besiktningsprotokollet. Bra att ha om du vill begära omprövning, eller för att visa vid en försäljning att bilen är besiktigad.": "It's at the top of the inspection report. Useful if you want to appeal the result, or to show when selling the car that it has passed inspection.",
