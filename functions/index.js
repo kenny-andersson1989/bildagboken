@@ -263,13 +263,15 @@ const AI_MODEL = "claude-haiku-5-5";
 const DOC_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["docType", "date", "amount", "odometerMil", "place", "work", "inspectionResult", "defects", "recheckBy", "nextInspection", "note"],
+  required: ["docType", "date", "amount", "odometerMil", "place", "handler", "protocolNo", "work", "inspectionResult", "defects", "recheckBy", "nextInspection", "note"],
   properties: {
     docType: { type: "string", enum: ["service", "besiktning", "tankning", "kvitto", "annat"] },
     date: { type: ["string", "null"], description: "Datum på dokumentet, YYYY-MM-DD" },
     amount: { type: ["number", "null"], description: "Totalt att betala i kronor inklusive moms" },
     odometerMil: { type: ["number", "null"], description: "Mätarställning i svenska mil (1 mil = 10 km). Står den i km, dela med 10." },
-    place: { type: ["string", "null"], description: "Namnet på företaget som utfärdat dokumentet (verkstad, besiktningsföretag, station eller butik), oftast överst i sidhuvudet. Aldrig bilens märke, modell eller registreringsnummer, och aldrig kundens namn." },
+    place: { type: ["string", "null"], description: "Var det gjordes: företagets vanliga namn och orten, till exempel Bilprovningen Mölndal eller Mekonomen Karlstad. Orten tas från platsen för besiktningen eller verkstadens adress (inte från huvudkontorets adress längst ner). Aldrig bilens märke, modell eller registreringsnummer, och aldrig kundens namn." },
+    handler: { type: ["string", "null"], description: "Den som utförde jobbet eller besiktningen, till exempel besiktningsteknikerns kod (Besiktats av: …) eller mekanikerns namn. Null om det inte står." },
+    protocolNo: { type: ["string", "null"], description: "Protokollnummer för besiktningen, exakt som det står. Null för andra dokument." },
     work: {
       type: "array",
       description: "Varje del och åtgärd på fakturan, en rad per rad i dokumentet, med vanliga svenska namn (till exempel Motorolja, Oljefilter, Luftfilter, Kupéfilter, Bromsbelägg fram, Torkarblad fram). Ta med alla delar och kontroller, även de som kostar 0 kr. Hoppa bara över avgifter (miljöavgift, småmaterial, frakt), rabatter, moms och summor. Tom lista för besiktningsprotokoll.",

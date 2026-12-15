@@ -4061,8 +4061,9 @@ async function aiReadDocument(file) {
   // Bilens namn eller registreringsnummer är inte ett ställe (AI:n kan ta fel på dem i sidhuvudet).
   const c0 = car() || {};
   const notCar = (t) => { const n = normWord(t), r = normWord(c0.reg || ""); return !(r && n.replace(/\s/g, "").includes(r.replace(/\s/g, ""))) && !/\b[a-zåäö]{3}\s?\d{2}[a-zåäö\d]\b/i.test(t) && !(c0.make && c0.model && n.includes(normWord(c0.make)) && n.includes(normWord(c0.model))); };
+  // En plats som redan är ifylld (till exempel från bokningen, med rätt adress) skrivs inte över.
   if (d.place && notCar(d.place)) {
-    const id = ["ef-workshop", "ef-station", "ef-place"].find((x) => document.getElementById(x));
+    const id = ["ef-workshop", "ef-station", "ef-place"].find((x) => document.getElementById(x) && !document.getElementById(x).value.trim());
     if (id && set(id, d.place)) filled.push(d.place);
   }
   // Det som gjordes: kopplas till bilens underhållspunkter när namnet stämmer, annars läggs det till som en egen del.
@@ -4085,6 +4086,8 @@ async function aiReadDocument(file) {
   }
   if (Array.isArray(d.defects) && d.defects.length && set("ef-defects", d.defects.join("\n"))) filled.push(`${d.defects.length} ${d.defects.length === 1 ? "brist" : "brister"}`);
   set("ef-recheckBy", d.recheckBy);
+  if (d.handler && set("ef-handler", d.handler)) filled.push(d.handler);
+  if (d.protocolNo) set("ef-protocolNo", d.protocolNo);
   set("ef-nextBesiktning", d.nextInspection);
   if (d.note && !$("#ef-note")?.value.trim() && set("ef-note", d.note)) document.querySelector("#sheet details.more")?.setAttribute("open", "");
   if (label()) label().textContent = filled.length ? `Ifyllt med AI: ${filled.join(", ")}` : "Hittade inget att fylla i. Fyll i själv.";
@@ -7979,7 +7982,8 @@ function inspectionFields(e, c) {
       <div class="seg res-seg" role="radiogroup" aria-label="Resultat">${Object.entries(INSP_SHORT).map(([k, l]) => `<label class="res-${k}"><input type="radio" class="vh" name="result" value="${k}"${res === k ? " checked" : ""}><span>${l}</span></label>`).join("")}</div></div>
     ${pending ? `<label class="check"><input type="checkbox" name="recheck" id="ef-recheck" checked> Det här var efterkontrollen</label>` : e.recheck ? `<input type="hidden" name="recheck" value="on">` : ""}
     <div id="ef-defects-box"${res === "godkand" ? " hidden" : ""}>${field("Brister", `<textarea name="defects" id="ef-defects" rows="3" placeholder="En brist per rad">${esc((e.defects || []).join("\n"))}</textarea>`, e.id ? "" : "Varje brist hamnar i Att göra, så att ni inte glömmer att åtgärda den.")}</div>
-    <div id="ef-recheck-box"${inspFailed(res) ? "" : " hidden"}>${field("Efterkontroll senast", `<input type="date" name="recheckBy" id="ef-recheckBy" value="${esc(recheckBy)}">`, "Står på protokollet. Appen påminner er i tid.")}</div>`;
+    <div id="ef-recheck-box"${inspFailed(res) ? "" : " hidden"}>${field("Efterkontroll senast", `<input type="date" name="recheckBy" id="ef-recheckBy" value="${esc(recheckBy)}">`, "Står på protokollet. Appen påminner er i tid.")}</div>
+    ${field("Protokollnummer (valfritt)", `<input name="protocolNo" id="ef-protocolNo" value="${esc(e.protocolNo || "")}" placeholder="Till exempel 0702-B-ABC123-261215-1256" autocomplete="off" autocapitalize="characters" spellcheck="false">`, "Står överst på besiktningsprotokollet. Bra att ha om du vill begära omprövning, eller för att visa vid en försäljning att bilen är besiktigad.")}`;
 }
 
 const handlerField = (value, id = "ef-handler") => field("Handläggare", `<input name="handler" id="${id}" value="${esc(value || "")}" placeholder="Valfritt" autocomplete="off">`);
@@ -8408,6 +8412,9 @@ async function saveEntry(form) {
         data.recheck = fd.get("recheck") === "on" || null;
         if (data.recheckBy && data.recheckBy <= data.date) return formError("Efterkontrollen ska ligga efter besiktningen.");
         if (!inspFailed(data.result) && str("nextBesiktning") && str("nextBesiktning") <= data.date) return formError("Nästa besiktning ska ligga efter den här.");
+        data.protocolNo = str("protocolNo") || null;
+        // Nästa besiktning enligt protokollet sparas också på posten (bilens datum uppdateras som förut).
+        if (!inspFailed(data.result) && str("nextBesiktning")) data.nextBesiktning = str("nextBesiktning");
       }
       break;
   }
@@ -8593,6 +8600,8 @@ function openEntry(id, { fromCat = null } = {}) {
     isInspection(e) && e.result ? ["Resultat", INSP_RESULTS[e.result]] : null,
     isInspection(e) && e.defects?.length ? ["Brister", e.defects.join("\n")] : null,
     isInspection(e) && e.recheckBy ? ["Efterkontroll senast", fmtDate(e.recheckBy)] : null,
+    isInspection(e) && e.nextBesiktning ? ["Nästa besiktning senast", fmtDate(e.nextBesiktning)] : null,
+    isInspection(e) && e.protocolNo ? ["Protokollnummer", e.protocolNo] : null,
     e.tireBrand ? ["Märke", e.tireBrand] : null,
     e.tireSize ? ["Dimension", e.tireSize] : null,
     e.tireYear ? ["Tillverkningsår", e.tireYear] : null,
