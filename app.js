@@ -4109,6 +4109,8 @@ function runLaunchAction() {
     const go = () => {
       const o = tripsOn() && openTrip();
       if (o) { if (S.view !== "resor" && tripsVisible()) setView("resor"); return tripForm(o, "end"); }
+      // En automatisk resa (Avsluta i rutan på låsskärmen): avsluta den direkt.
+      if (S.autoStatus?.driving && S.autoStatus.controls) return stopAutoTrip();
       if (++tries < 10) return setTimeout(go, 500);
       showToast("Ingen resa pågår just nu.");
     };
@@ -6221,7 +6223,8 @@ function tripsOverviewHtml(c, review, gaps) {
   const old = open && Date.now() - tsMs(open.startedAt) >= 4 * 36e5;
   const reviewSorted = [...review].sort((a, b) => tsMs(b.startedAt) - tsMs(a.startedAt));
   const al = !open ? autoLive() : null;
-  return `<article class="card rz-hero">${al ? `<div class="rz-auto"><span class="k"><span class="lv-dot"></span>Automatisk resa pågår</span><span class="s">Telefonen mäter resan. Den sparas av sig själv när bilen har stått still i några minuter, och sedan väljer du Tjänst eller Privat.</span></div>` : ""}${open
+  return `<article class="card rz-hero">${al ? `<div class="rz-auto"><span class="k"><span class="lv-dot${al.autoPaused ? " off" : ""}"></span>${al.autoPaused ? "Automatisk resa pausad" : "Automatisk resa pågår"}</span><span class="s">${al.autoPaused ? "Inget räknas medan resan är pausad. Tryck på Fortsätt när du kör vidare, eller Avsluta så sparas resan." : "Telefonen mäter resan. Den sparas av sig själv när bilen har stått still i några minuter, och sedan väljer du Tjänst eller Privat."}</span>
+        ${al.controls ? `<div class="rz-auto-btns"><button class="btn-soft" type="button" data-act="auto-pause">${al.autoPaused ? "Fortsätt" : "Pausa"}</button><button class="btn-soft" type="button" data-act="auto-stop">Avsluta resan</button></div>` : ""}</div>` : ""}${open
       ? liveTripCard(open, old)
       : `${al ? "" : `<button class="rz-start" type="button" data-act="trip-start-now">${icon("gauge", 24)} Starta resa</button>`}<button class="link rz-link" type="button" data-act="new-trip">Logga en resa i efterhand</button>`}</article>
     ${reviewSorted.length || gaps.length ? `<article class="card"><h2>Att göra</h2>
@@ -6494,7 +6497,7 @@ setInterval(async () => {
   const was = !!S.autoStatus?.driving;
   S.autoStatus = { ...(S.autoStatus || {}), ...st };
   openTripsFromNotice(st);
-  if (!st.driving) { delete S.autoStatus.since; delete S.autoStatus.meters; }
+  if (!st.driving) { delete S.autoStatus.since; delete S.autoStatus.meters; delete S.autoStatus.autoPaused; }
   if (was !== !!st.driving) { if (!st.driving) importAutoTrips().then(render); else render(); return; }
   if (st.driving) {
     const t = autoLiveText(S.autoStatus);
@@ -6539,6 +6542,14 @@ function manualTripAt(start, end) {
     const a = tsMs(t.startedAt), b = t.odoEnd == null ? Date.now() : tsMs(t.endedAt || t.startedAt);
     return Math.min(b, end) - Math.max(a, start) >= len * 0.4;
   }) || null;
+}
+async function stopAutoTrip() {
+  try { await tracker().autoStop(); } catch { return showToast("Det gick inte att avsluta resan. Uppdatera appen och försök igen."); }
+  try { const st = await tracker().status(); S.autoStatus = { ...(S.autoStatus || {}), ...st }; } catch { /* läses igen om en stund */ }
+  if (!S.autoStatus?.driving) { delete S.autoStatus.since; delete S.autoStatus.meters; delete S.autoStatus.autoPaused; }
+  await importAutoTrips().catch(() => {});
+  if (S.view !== "resor" && tripsVisible()) setView("resor"); else render();
+  showToast("Resan är sparad. Välj Tjänst eller Privat under Att göra.", 5000);
 }
 async function importAutoTrips() {
   if (importAutoTrips.busy || !autoAvailable() || !S.loaded.entries) return;
@@ -6659,14 +6670,19 @@ function renderTripBar() {
   let bar = document.getElementById("tripbar");
   document.body.classList.toggle("has-tripbar", !!(o || a));
   if (a) {
+    // Pausa och Avsluta finns när iPhone-appen kan styra den automatiska resan (från version 1.3).
+    const p = !!a.autoPaused;
     const html = `<button class="tb-main" type="button" data-go="resor" aria-label="Automatisk resa pågår. Tryck för att se Resor.">
       <span class="tb-ic">${icon("car", 22)}<span class="tb-dot"></span></span>
-      <span class="tb-txt"><span class="tb-k">Automatisk resa</span><span class="tb-t" data-auto-bar>${esc(autoLiveText(a))}</span><span class="tb-s">Sparas när bilen har stått still en stund</span></span>
-    </button>`;
+      <span class="tb-txt"><span class="tb-k${p ? " old" : ""}">${p ? "Pausad" : "Automatisk resa"}</span><span class="tb-t" data-auto-bar>${esc(autoLiveText(a))}</span>${a.controls ? "" : `<span class="tb-s">Sparas när bilen har stått still en stund</span>`}</span>
+    </button>${a.controls ? `
+    <button class="tb-pause${p ? " on" : ""}" type="button" data-act="auto-pause" aria-label="${p ? "Fortsätt resan" : "Pausa resan"}"><span></span></button>
+    <button class="tb-stop" type="button" data-act="auto-stop"><span class="tb-sq"></span>Avsluta</button>` : ""}`;
+    const key = `auto|${p}|${!!a.controls}`;
     if (!bar) { document.body.insertAdjacentHTML("beforeend", `<div class="tripbar" id="tripbar">${html}</div>`); bar = document.getElementById("tripbar"); }
-    else if (bar.dataset.key !== "auto") bar.innerHTML = html;
+    else if (bar.dataset.key !== key) bar.innerHTML = html;
     else bar.querySelector("[data-auto-bar]").textContent = EN ? tr(autoLiveText(a)) : autoLiveText(a);
-    bar.dataset.key = "auto";
+    bar.dataset.key = key;
     if (EN && typeof trTree === "function") trTree(bar);
     return;
   }
@@ -10036,6 +10052,14 @@ const ACTIONS = {
   "edit-items"() { itemsSheet(); },
   "edit-item"(el) { itemSheet(el.dataset.id, { back: el.dataset.back || null }); },
   "maint-unknown"() { unknownItemsSheet(); },
+  // Automatisk resa: pausa eller fortsätt, och avsluta direkt (iPhone-appen sparar resan som vanligt).
+  async "auto-pause"() {
+    try { const st = await tracker().autoPause({ paused: !S.autoStatus?.autoPaused }); if (st) S.autoStatus = { ...(S.autoStatus || {}), ...st }; }
+    catch { return showToast("Det gick inte att pausa resan. Uppdatera appen och försök igen."); }
+    showToast(S.autoStatus?.autoPaused ? "Resan är pausad" : "Resan fortsätter");
+    render();
+  },
+  async "auto-stop"() { await stopAutoTrip(); },
   "edit-item-form"(el) { itemsSheet(el.dataset.id); },
   // Logga byte: på verkstad (service) eller själv (eget jobb). Datumet kan vara bakåt i tiden.
   "log-item"(el) {

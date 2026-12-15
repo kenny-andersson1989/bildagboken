@@ -251,7 +251,8 @@ private func routeText(_ s: TripActivityAttributes.ContentState, en: Bool) -> St
     return en ? "Trip in progress" : "Resa pågår"
 }
 
-// Avsluta öppnar appen direkt på formuläret Avsluta resan, där man fyller i mätarställningen.
+// Avsluta öppnar appen. En egen resa visar formuläret Avsluta resan, där man fyller i mätarställningen.
+// En automatisk resa avslutas direkt och hamnar under Att göra i Resor.
 private let endTripURL = URL(string: "https://bildagboken.com/?ny=avsluta-resa")!
 
 private func endButton(en: Bool) -> some View {
@@ -291,7 +292,7 @@ struct TripLockScreenView: View {
                 if !kmText(context.state.km, en: en).isEmpty {
                     Text(kmText(context.state.km, en: en)).font(.subheadline.weight(.semibold)).monospacedDigit()
                 }
-                if context.attributes.tripId != "auto" { endButton(en: en) }
+                endButton(en: en)
             }
         }
         .padding(16)
@@ -325,7 +326,7 @@ struct TripLiveActivity: Widget {
                                 .font(.caption).foregroundColor(.secondary).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        if context.attributes.tripId != "auto" { endButton(en: en) }
+                        endButton(en: en)
                     }
                 }
             } compactLeading: {

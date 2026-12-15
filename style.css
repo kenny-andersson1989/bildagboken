@@ -2371,3 +2371,7 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 /* Underhållspunkt öppnad från "Fyll i underhåll": frågan överst. */
 .item-ask { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-weight: 600; display: grid; gap: 10px; }
 .item-ask p { margin: 0; }
+
+/* Automatisk resa i Resor: Pausa och Avsluta. */
+.rz-auto-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.lv-dot.off { background: var(--ink-3, #999); animation: none; }
