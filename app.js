@@ -7339,7 +7339,28 @@ function deadlineEvent(x, c) {
   };
 }
 // Alla kommande bokningar och sista datum för alla bilar, i en fil.
+// I iPhone-appen (från 1.3): iPhones egen ruta för en ny händelse. Webbvyn i appen kan inte öppna en kalenderfil.
+async function addToNativeCalendar(ev) {
+  const d = typeof ev.date === "string" ? parseDate(ev.date) : new Date(ev.date);
+  let start, end;
+  if (ev.time) { const [h, m] = ev.time.split(":").map(Number); start = new Date(d); start.setHours(h || 0, m || 0, 0, 0); end = new Date(start.getTime() + (ev.durationMin || 60) * 60000); }
+  else { start = new Date(d); start.setHours(0, 0, 0, 0); end = new Date(start); end.setDate(end.getDate() + 1); }
+  // Påminnelsen som i kalenderfilen: "-P1D", "-PT15H", "-P6DT15H" och så vidare, i sekunder före starten.
+  const al = /^-P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(ev.alarm || (ev.time ? "-P1D" : "-PT15H"));
+  const alarm = al ? -((+al[1] || 0) * 86400 + (+al[2] || 0) * 3600 + (+al[3] || 0) * 60) : null;
+  const r = await nativePlugin("CalendarEvent").add({
+    title: ev.title || "Bildagboken", start: start.getTime(), end: end.getTime(), allDay: !ev.time,
+    location: ev.location || null, notes: ev.description || null, alarm,
+    ...(ev.geo ? { lat: ev.geo.lat, lon: ev.geo.lon, placeTitle: ev.geo.title || ev.location || null } : {}),
+  });
+  if (r?.saved) showToast("Inlagd i kalendern");
+}
 function addToCalendar(ev) {
+  if (NATIVE && !ev._ics && window.Capacitor?.isPluginAvailable?.("CalendarEvent")) {
+    return addToNativeCalendar(ev).catch((e) => showToast(e?.code === "denied" ? "Kalendern är inte tillåten. Slå på den under Inställningar → Bildagboken." : "Det gick inte att lägga in i kalendern."));
+  }
+  // Äldre iPhone-app: webbvyn kan inte öppna kalenderfilen, så säg det i stället för att låtsas.
+  if (NATIVE && !ANDROID) return showToast("Uppdatera appen i App Store för att kunna lägga in i kalendern.", 6000);
   const ics = ev._ics || buildIcs(ev);
   const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
   const url = URL.createObjectURL(blob);
