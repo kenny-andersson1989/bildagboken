@@ -1,6 +1,7 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Inget de närmaste tre månaderna.": "Nothing in the next three months.",
   "Nyp med två fingrar för att zooma": "Pinch with two fingers to zoom",
   "Fylls i när du väljer ett ställe i listan ovanför. Stämmer den inte kan du skriva rätt adress.": "Filled in when you pick a place in the list above. If it's wrong you can type the right address.",
   "Protokollnummer (valfritt)": "Report number (optional)",

@@ -4587,11 +4587,10 @@ function odoAgeHtml(c) {
 // På gång: bokningar, tvätt, brådskande och det som händer inom tre månader. Resten bakom "Visa fler".
 function kollRowsHtml(rows) {
   const near = (x) => x.always || x.level === "urgent" || x.level === "soon" || (x.days != null && x.days <= 92);
-  // Det som är nära eller bråttom visas, men alltid minst tre saker om det finns så många.
-  let shown = rows.filter(near), later = rows.filter((x) => !near(x));
-  if (shown.length < 3) { shown = [...shown, ...later.slice(0, 3 - shown.length)]; later = later.slice(Math.max(0, 3 - rows.filter(near).length)); }
+  // Bara det som är nära eller bråttom visas. Det som ligger längre bort finns bakom "Visa fler".
+  const shown = rows.filter(near), later = rows.filter((x) => !near(x));
   const all = S.kollAll;
-  return `${kollListHtml([...shown, ...(all ? later : [])])}
+  return `${!shown.length && !all ? `<p class="hint koll-empty">Inget de närmaste tre månaderna.</p>` : kollListHtml([...shown, ...(all ? later : [])])}
     ${later.length ? `<button class="link" type="button" data-act="toggle-koll" style="margin-top:10px">${all ? "Visa färre" : `Visa ${later.length} till`}</button>` : ""}`;
 }
 // Listan i På gång, Påminnelser och Kommande i loggen: sorterad efter när, med en liten rubrik för varje tidpunkt
