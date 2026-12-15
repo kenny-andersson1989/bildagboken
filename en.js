@@ -1,6 +1,9 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Protokollnummer (valfritt)": "Report number (optional)",
+  "Protokollnummer": "Report number",
+  "Står överst på besiktningsprotokollet. Bra att ha om du vill begära omprövning, eller för att visa vid en försäljning att bilen är besiktigad.": "It's at the top of the inspection report. Useful if you want to appeal the result, or to show when selling the car that it has passed inspection.",
   "Uppdatera appen i App Store för att kunna lägga in i kalendern.": "Update the app in the App Store to add to the calendar.",
   "Inlagd i kalendern": "Added to the calendar",
   "Kalendern är inte tillåten. Slå på den under Inställningar → Bildagboken.": "The calendar isn't allowed. Turn it on under Settings → Bildagboken.",
