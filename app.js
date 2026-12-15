@@ -5778,17 +5778,81 @@ function attachSuggestions(form, type) {
   }
 }
 
-// Bilden i en post i full storlek. Dubbeltryck zoomar, och man kan nypa för att zooma på telefonen.
+// Bilden i en post i full storlek. Nyp med två fingrar för att zooma, dra med ett finger när bilden är inzoomad,
+// och dubbeltryck för att zooma in eller ut. Egen zoom, eftersom webbvyn i iPhone-appen inte zoomar själv.
+// På datorn: dubbelklick och mushjulet.
 function openLightbox(src, alt = "") {
   if (!src) return;
   $("#lightbox")?.remove();
   document.body.insertAdjacentHTML("beforeend", `<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Bild">
     <button class="icon-btn lb-close" type="button" data-act="lightbox-close" aria-label="Stäng bilden">${icon("close", 18)}</button>
-    <div class="lb-scroll"><img src="${esc(src)}" alt="${esc(alt)}"></div>
+    <div class="lb-scroll"><img src="${esc(src)}" alt="${esc(alt)}" draggable="false"></div>
+    <p class="lb-hint">Nyp med två fingrar för att zooma</p>
   </div>`);
-  const lb = $("#lightbox");
-  lb.querySelector("img").addEventListener("dblclick", (ev) => { ev.currentTarget.classList.toggle("zoomed"); });
-  lb.addEventListener("click", (ev) => { if (ev.target === lb || ev.target.classList.contains("lb-scroll")) lb.remove(); });
+  const lb = $("#lightbox"), area = lb.querySelector(".lb-scroll"), img = lb.querySelector("img");
+  let sc = 1, tx = 0, ty = 0, pinch = null, pan = null, moved = false, lastTap = 0;
+  const box = () => area.getBoundingClientRect();
+  // Bilden får inte dras längre än att kanten når skärmens kant.
+  const clampT = () => {
+    const r = box(), w = img.offsetWidth * sc, h = img.offsetHeight * sc;
+    const mx = Math.max(0, (w - r.width) / 2), my = Math.max(0, (h - r.height) / 2);
+    tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+  };
+  const apply = (anim = false) => {
+    if (sc <= 1.01) { sc = 1; tx = 0; ty = 0; }
+    clampT();
+    img.style.transition = anim ? "transform .2s ease-out" : "none";
+    img.style.transform = `translate(${tx}px, ${ty}px) scale(${sc})`;
+    lb.classList.toggle("zoomed", sc > 1);
+  };
+  // Zooma till en ny storlek med punkten (x, y) på skärmen stilla.
+  const zoomAt = (ns, x, y) => {
+    const r = box(), cx = x - (r.left + r.width / 2), cy = y - (r.top + r.height / 2);
+    ns = Math.min(6, Math.max(1, ns));
+    tx = cx - (cx - tx) * (ns / sc); ty = cy - (cy - ty) * (ns / sc);
+    sc = ns;
+  };
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const mid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  area.addEventListener("touchstart", (ev) => {
+    if (ev.touches.length === 2) { pinch = { d: dist(ev.touches), m: mid(ev.touches) }; pan = null; moved = true; }
+    else if (ev.touches.length === 1) { pan = { x: ev.touches[0].clientX, y: ev.touches[0].clientY }; moved = false; }
+  }, { passive: true });
+  area.addEventListener("touchmove", (ev) => {
+    ev.preventDefault();
+    if (pinch && ev.touches.length === 2) {
+      const d = dist(ev.touches), m = mid(ev.touches);
+      zoomAt(sc * (d / pinch.d), m[0], m[1]);
+      tx += m[0] - pinch.m[0]; ty += m[1] - pinch.m[1];
+      pinch = { d, m };
+      apply();
+    } else if (pan && ev.touches.length === 1) {
+      const x = ev.touches[0].clientX, y = ev.touches[0].clientY;
+      if (Math.abs(x - pan.x) + Math.abs(y - pan.y) > 3) moved = true;
+      if (sc > 1) { tx += x - pan.x; ty += y - pan.y; apply(); }
+      pan = { x, y };
+    }
+  }, { passive: false });
+  area.addEventListener("touchend", (ev) => {
+    if (ev.touches.length < 2) pinch = null;
+    if (ev.touches.length === 1) pan = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+    if (ev.touches.length) return;
+    pan = null;
+    if (moved) { apply(true); return; }
+    // Ett tryck: dubbeltryck zoomar in där man trycker (eller ut), ett tryck bredvid bilden stänger.
+    const t = ev.changedTouches[0], now = Date.now();
+    if (now - lastTap < 300) { lastTap = 0; if (sc > 1) sc = 1; else zoomAt(2.5, t.clientX, t.clientY); apply(true); ev.preventDefault(); return; }
+    lastTap = now;
+    const onImg = ev.target === img;
+    if (!onImg && sc === 1) setTimeout(() => { if (lastTap === now) lb.remove(); }, 300);
+  });
+  img.addEventListener("dblclick", (ev) => { if (sc > 1) sc = 1; else zoomAt(2.5, ev.clientX, ev.clientY); apply(true); });
+  area.addEventListener("wheel", (ev) => { ev.preventDefault(); zoomAt(sc * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX, ev.clientY); apply(); }, { passive: false });
+  // Musen på datorn: dra en inzoomad bild, och klick bredvid bilden stänger.
+  let mouse = null;
+  area.addEventListener("mousedown", (ev) => { mouse = { x: ev.clientX, y: ev.clientY, moved: false }; });
+  window.addEventListener("mousemove", (ev) => { if (!mouse || sc <= 1 || !document.contains(lb)) return; tx += ev.clientX - mouse.x; ty += ev.clientY - mouse.y; mouse = { x: ev.clientX, y: ev.clientY, moved: true }; apply(); });
+  area.addEventListener("mouseup", (ev) => { const m = mouse; mouse = null; if (m && !m.moved && ev.target !== img && sc === 1 && !("ontouchstart" in window)) lb.remove(); });
   lb.querySelector(".lb-close").focus();
 }
 
@@ -8226,8 +8290,8 @@ function renderPhotoThumbs() {
   const keep = keepIn.value.split(",").filter(Boolean);
   const urlOf = (f) => { if (!thumbUrls.has(f)) thumbUrls.set(f, URL.createObjectURL(f)); return thumbUrls.get(f); };
   box.innerHTML = [
-    ...keep.map((pid) => `<span class="pm-t" data-pid="${esc(pid)}">${gridPhotos.get(pid) ? `<img src="${esc(gridPhotos.get(pid))}" alt="">` : `<span class="pg-wait"></span>`}<button type="button" class="pm-x" data-act="photo-rm" data-pid="${esc(pid)}" aria-label="Ta bort bilden">${icon("close", 12)}</button></span>`),
-    ...pendingPhotos.map((f, i) => `<span class="pm-t"><img src="${esc(urlOf(f))}" alt=""><button type="button" class="pm-x" data-act="photo-rm" data-i="${i}" aria-label="Ta bort bilden">${icon("close", 12)}</button></span>`),
+    ...keep.map((pid) => `<span class="pm-t" data-pid="${esc(pid)}">${gridPhotos.get(pid) ? `<img src="${esc(gridPhotos.get(pid))}" alt="" data-act="photo-big">` : `<span class="pg-wait"></span>`}<button type="button" class="pm-x" data-act="photo-rm" data-pid="${esc(pid)}" aria-label="Ta bort bilden">${icon("close", 12)}</button></span>`),
+    ...pendingPhotos.map((f, i) => `<span class="pm-t"><img src="${esc(urlOf(f))}" alt="" data-act="photo-big"><button type="button" class="pm-x" data-act="photo-rm" data-i="${i}" aria-label="Ta bort bilden">${icon("close", 12)}</button></span>`),
   ].join("");
   box.hidden = !box.innerHTML;
   const n = keep.length + pendingPhotos.length;
@@ -9500,6 +9564,8 @@ const ACTIONS = {
     renderPhotoThumbs();
   },
   "photo-zoom"(el) { openLightbox(el.querySelector("img")?.src, el.querySelector("img")?.alt); },
+  // Miniatyr i formuläret: bilden i full storlek.
+  "photo-big"(el) { openLightbox(el.src, el.alt); },
   "lightbox-close"() { $("#lightbox")?.remove(); },
   "entry-map"(el) {
     const e = S.entries.find((x) => x.id === el.dataset.id);
