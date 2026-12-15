@@ -1,6 +1,14 @@
 // Engelska texter. Nyckeln är den svenska texten som den står i appen, värdet är den engelska.
 // Längre fraser översätts före kortare, och hela texter före delar av texter.
 export const EN = {
+  "Automatisk resa pausad": "Automatic trip paused",
+  "Inget räknas medan resan är pausad. Tryck på Fortsätt när du kör vidare, eller Avsluta så sparas resan.": "Nothing is counted while the trip is paused. Tap Continue when you drive on, or End and the trip is saved.",
+  "Avsluta resan": "End trip",
+  "Resan är pausad": "The trip is paused",
+  "Resan fortsätter": "The trip continues",
+  "Resan är sparad. Välj Tjänst eller Privat under Att göra.": "The trip is saved. Choose Business or Private under To do.",
+  "Det gick inte att pausa resan. Uppdatera appen och försök igen.": "The trip could not be paused. Update the app and try again.",
+  "Det gick inte att avsluta resan. Uppdatera appen och försök igen.": "The trip could not be ended. Update the app and try again.",
   "Fyll i underhåll": "Fill in maintenance",
   "Appen vet inte när det här byttes senast. Fyll i det, så räknar appen ut när det är dags nästa gång.": "The app doesn't know when this was last replaced. Fill it in and the app works out when it's due next.",
   "Appen vet inte när de här byttes senast. Fyll i dem, så räknar appen ut när det är dags nästa gång.": "The app doesn't know when these were last replaced. Fill them in and the app works out when they're due next.",

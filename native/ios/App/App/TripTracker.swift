@@ -50,6 +50,12 @@ final class TripTracker: NSObject, CLLocationManagerDelegate, UNUserNotification
     private var watching = false
     private var watchStarted = Date()
     private var driving = false
+    // Automatisk resa pausad i appen: sträckan och vägen räknas inte, GPS:en är av, och resan avslutas inte av sig själv.
+    private var autoPaused = false
+    private var autoPausedAt: Date?
+    // Avslutad för hand medan bilen fortfarande rullar: ingen ny resa startar förrän bilen har stått still en stund.
+    private var holdUntilStill = false
+    private var lastFastAt = Date.distantPast
     private var startTime: Date?
     private var startLoc: CLLocation?
     private var lastLoc: CLLocation?
@@ -168,6 +174,46 @@ final class TripTracker: NSObject, CLLocationManagerDelegate, UNUserNotification
         if manualPath.isEmpty { if loc.horizontalAccuracy <= 30 { manualPath.append(loc.coordinate) } } else { addPathPoint(loc, to: &manualPath) }
         if manualPath.count != before, manualPath.count % 5 == 0 { saveManualPath() }
         pushActivityKm(manualMeters, auto: false)
+    }
+
+    // MARK: - Pausa och avsluta en automatisk resa (knapparna i appen)
+    func autoPause(_ p: Bool) {
+        guard driving, p != autoPaused else { return }
+        autoPaused = p
+        if p {
+            autoPausedAt = Date()
+            log("Resa pausad")
+            if manualId == nil { manager.stopUpdatingLocation() }
+        } else {
+            // Pausen räknas inte som stillastående, och sträckan räknas från där bilen är nu.
+            autoPausedAt = nil
+            lastLoc = nil
+            lastMove = Date()
+            log("Resa fortsätter")
+            manager.startUpdatingLocation()
+        }
+        updateAutoActivityPaused(p)
+    }
+    func autoStopNow() {
+        guard driving else { return }
+        log("Resa avslutad i appen")
+        holdUntilStill = true
+        lastFastAt = Date()
+        let end = lastLoc ?? manager.location ?? startLoc
+        if let end = end { if !autoPaused { lastMove = Date() }; finishTrip(end: end) } else { resetTrip(); stopWatching(); endAutoActivity() }
+    }
+    private func updateAutoActivityPaused(_ p: Bool) {
+        guard #available(iOS 16.2, *) else { return }
+        let start = startTime ?? Date()
+        Task { @MainActor in
+            for a in Activity<TripActivityAttributes>.activities where a.attributes.tripId == "auto" {
+                var st = a.content.state
+                st.paused = p
+                st.elapsed = p ? Date().timeIntervalSince(start) : 0
+                st.since = p ? nil : start
+                await a.update(ActivityContent(state: st, staleDate: nil))
+            }
+        }
     }
 
     // Sträckan i rutan på låsskärmen och i Dynamic Island, högst var 15:e sekund.
@@ -347,6 +393,8 @@ final class TripTracker: NSObject, CLLocationManagerDelegate, UNUserNotification
     private func resetTrip() {
         serverStartTried = false
         driving = false
+        autoPaused = false
+        autoPausedAt = nil
         pre = []
         quickStop = false
         path = []
@@ -398,6 +446,24 @@ final class TripTracker: NSObject, CLLocationManagerDelegate, UNUserNotification
         guard loc.horizontalAccuracy >= 0, loc.horizontalAccuracy <= 65 else { return }
         let now = loc.timestamp
         let speed = max(loc.speed, 0)
+        if speed >= driveSpeed { lastFastAt = now }
+
+        // Avslutad i appen medan bilen rullade: vänta tills bilen har stått still i tre minuter.
+        if holdUntilStill && !driving {
+            if now.timeIntervalSince(lastFastAt) > 180 {
+                holdUntilStill = false
+                stopWatching()
+                watchParked(loc)
+                setParked(loc)
+            }
+            lastLoc = loc
+            return
+        }
+        // Pausad: ingenting räknas, och resan avslutas inte av sig själv (högst efter 12 timmar).
+        if driving && autoPaused {
+            if let at = autoPausedAt, now.timeIntervalSince(at) > 12 * 3600 { autoPaused = false; finishTrip(end: lastLoc ?? loc) }
+            return
+        }
 
         if !driving {
             // Positionerna innan farten är uppe (ut från parkeringen, första gatan) sparas, så att resan och
@@ -679,6 +745,9 @@ final class TripTracker: NSObject, CLLocationManagerDelegate, UNUserNotification
             r["meters"] = meters.rounded()
         }
         r["watching"] = watching
+        // Appen kan pausa och avsluta en automatisk resa (den här versionen av iPhone-appen).
+        r["controls"] = true
+        if driving { r["autoPaused"] = autoPaused }
         r["liveKey"] = liveKey
         if let t = liveToken { r["liveToken"] = t }
         // Har man tryckt på en notis om en resa: säg det en gång till webbappen.
@@ -708,6 +777,8 @@ public class TripTrackerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setPlaces", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "askAlways", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "autoPause", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "autoStop", returnType: CAPPluginReturnPromise),
     ]
 
     // Appens egen sida i telefonens Inställningar (Plats, Notiser och så vidare).
@@ -742,6 +813,21 @@ public class TripTrackerPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func openSettings(_ call: CAPPluginCall) {
         DispatchQueue.main.async { TripTrackerPlugin.openAppSettings(); call.resolve() }
+    }
+
+    @objc func autoPause(_ call: CAPPluginCall) {
+        let p = call.getBool("paused") ?? true
+        DispatchQueue.main.async {
+            TripTracker.shared.autoPause(p)
+            call.resolve(TripTracker.shared.status())
+        }
+    }
+
+    @objc func autoStop(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            TripTracker.shared.autoStopNow()
+            call.resolve(TripTracker.shared.status())
+        }
     }
 
     @objc func status(_ call: CAPPluginCall) {
