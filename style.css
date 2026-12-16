@@ -2379,3 +2379,22 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 /* Automatisk resa i Resor: Pausa och Avsluta. */
 .rz-auto-btns { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .lv-dot.off { background: var(--ink-3, #999); animation: none; }
+
+/* Mobil: rubrikraden (bilen, rubriken och knapparna uppe till höger) ligger kvar högst upp när man skrollar.
+   När sidan är skrollad får den en bakgrund så att innehållet glider in under den. */
+@media (max-width: 899px) {
+  .app > .top {
+    position: sticky; top: 0; z-index: 4;
+    margin: calc(-18px - env(safe-area-inset-top, 0px)) calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 0;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px));
+    margin-bottom: -10px;
+    border-bottom: 1px solid transparent;
+    transition: background-color .2s, border-color .2s, box-shadow .2s;
+  }
+  body.scrolled .app > .top {
+    background: var(--glass-strong);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-bottom-color: var(--line);
+    box-shadow: 0 8px 20px -16px rgba(0, 0, 0, .35);
+  }
+}
