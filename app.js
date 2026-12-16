@@ -3371,7 +3371,7 @@ function headerMain() {
   const dateTxt = `${["Söndag", "Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"][d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   const n = unseenFromOthers().length;
   return `<header class="top">
-    <div class="hello">${carPicker() || `<small>${dateTxt}</small>`}<h1><span class="hi-mobile">Hej ${esc(myName())}</span><span class="hi-desk">Översikt</span></h1></div>
+    <div class="hello">${carPicker() || `<small>${dateTxt}</small>`}<h1>Översikt</h1></div>
     ${topActions()}
   </header>`;
 }
