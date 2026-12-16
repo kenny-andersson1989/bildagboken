@@ -197,6 +197,10 @@ class BridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(CalendarEventPlugin())
         // Knapparna Tjänst och Privat i notisen efter en automatisk resa.
         bridge?.notificationRouter.localNotificationHandler = TripTracker.shared
+        // iOS 26 lägger en ljus toning under klockan och batteriet när man skrollar. Appen har en egen rubrikrad, så den behövs inte.
+        if #available(iOS 26.0, *) {
+            webView?.scrollView.topEdgeEffect.isHidden = true
+        }
     }
 }
 
