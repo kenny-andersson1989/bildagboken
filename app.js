@@ -5956,6 +5956,9 @@ function setWheel(t) {
   }
   wheelValue();
 }
+// Rubrikraden på mobilen får en bakgrund när sidan är skrollad (den ligger kvar högst upp).
+const markScrolled = () => document.body.classList.toggle("scrolled", window.scrollY > 2);
+window.addEventListener("scroll", markScrolled, { passive: true });
 let wheelTimer = null;
 document.addEventListener("scroll", (ev) => {
   if (!ev.target.classList?.contains("wheel-col")) return;
