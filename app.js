@@ -568,6 +568,18 @@ const PLUS = { cars: 6, members: 6, photos: 2000 };
 // Testläge för administratören: visa appen som gratisversionen (med gränserna) eller som Plus.
 // Gäller bara på den här enheten och bara för det egna hushållet. Inget sparas i databasen.
 const testMode = () => (S.user && isAdmin() ? pref.get("testMode") || "" : "");
+// Beta: nyheter som bara administratören kan slå på, under Inställningar → Admin. Gäller bara på den här enheten.
+// Lägg till en rad här ({ k: "nyckel", t: "Namn", d: "Vad som är nytt" }) och skriv beta("nyckel") runt den nya koden.
+// När nyheten släpps till alla: ta bort raden och villkoret. I testläget är allt i beta avstängt, som för andra.
+const BETA = [];
+const betaOn = () => {
+  if (!S.user || !isAdmin() || testMode()) return [];
+  const on = (pref.get("beta") || "").split(",");
+  return BETA.filter((x) => on.includes(x.k)).map((x) => x.k);
+};
+const beta = (k) => betaOn().includes(k);
+// Märkningen vid rubriken när något i beta är påslaget. Ett tryck går till listan.
+const betaPill = () => (betaOn().length ? ` <button class="beta-pill" type="button" data-go="installningar/admin" aria-label="Beta är påslaget. Visa vad som testas">Beta</button>` : "");
 const hasPlus = (h = S.house) => (h === S.house && testMode() ? testMode() === "plus" : tsMs(h?.plus?.until) > Date.now());
 function limited(h = S.house) {
   if (h === S.house && testMode()) return testMode() === "free";
@@ -3371,7 +3383,7 @@ function headerMain() {
   const dateTxt = `${["Söndag", "Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"][d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   const n = unseenFromOthers().length;
   return `<header class="top">
-    <div class="hello">${carPicker() || `<small>${dateTxt}</small>`}<h1>Översikt</h1></div>
+    <div class="hello">${carPicker() || `<small>${dateTxt}</small>`}<h1>Översikt${betaPill()}</h1></div>
     ${topActions()}
   </header>`;
 }
@@ -3404,7 +3416,7 @@ function subHeader(small, title, back = false, deskTitle = null) {
   const toName = { oversikt: "översikten", logg: "loggen", ekonomi: "ekonomin", bilen: "bilen" }[to] || "översikten";
   return `<header class="top${back ? " has-back" : ""}">
     ${back ? `<button class="icon-btn back-btn" type="button" data-go="${to}" aria-label="Tillbaka till ${toName}">${icon("back", 18)}</button>` : ""}
-    <div class="hello">${CAR_VIEWS.includes(S.view) && carPicker() ? carPicker() : `<small>${esc(small)}</small>`}<h1>${deskTitle ? `<span class="hi-mobile">${esc(title)}</span><span class="hi-desk">${esc(deskTitle)}</span>` : esc(title)}</h1></div>
+    <div class="hello">${CAR_VIEWS.includes(S.view) && carPicker() ? carPicker() : `<small>${esc(small)}</small>`}<h1>${deskTitle ? `<span class="hi-mobile">${esc(title)}</span><span class="hi-desk">${esc(deskTitle)}</span>` : esc(title)}${betaPill()}</h1></div>
     ${topActions()}
   </header>`;
 }
@@ -5335,7 +5347,9 @@ function viewSettings(sec = "") {
       <div class="ask"><button class="link danger" type="button" data-act="delete-account">Radera mitt konto</button></div>
     </div>
 `,
-    admin: () => `    ${isAdmin() ? `<div class="card"><h2>Testläge</h2><p class="muted">Visa appen som en vanlig användare ser den. Gäller bara på den här enheten, och inget ändras för andra.</p>
+    admin: () => `    ${isAdmin() ? `<div class="card"><h2>Beta</h2><p class="muted">Nyheter som inte är släppta än. Bara du ser dem, på den här enheten. Det du sparar sparas på riktigt.</p>
+      ${BETA.length ? `<div class="beta-list">${BETA.map((x) => `<label class="check"><input type="checkbox" value="${esc(x.k)}" data-act="beta-toggle"${beta(x.k) ? " checked" : ""}${testMode() ? " disabled" : ""}><span><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span></label>`).join("")}</div>${testMode() ? `<p class="hint" style="margin-top:8px">Beta är avstängt medan testläget är på.</p>` : ""}` : `<p class="hint" style="margin-top:10px">Inget att testa just nu.</p>`}</div>
+    <div class="card"><h2>Testläge</h2><p class="muted">Visa appen som en vanlig användare ser den. Gäller bara på den här enheten, och inget ändras för andra.</p>
       <div class="checks" role="radiogroup" aria-label="Visa appen som" style="margin-top:12px">${[["", "Som vanligt"], ["free", "Gratis"], ["plus", "Plus"]].map(([k, l]) => `<label class="check"><input type="radio" name="testMode" value="${k}" data-act="test-mode"${testMode() === k ? " checked" : ""}> ${l}</label>`).join("")}</div>
       <p class="hint" style="margin-top:8px">Gratis: gränserna (${FREE.cars} bil, ${FREE.members} personer, ${FREE.photos} bilder) och tipsen om Plus är påslagna. Plus: allt som ingår i Plus, med Plus-gränserna (${PLUS.cars} bilar, ${PLUS.members} personer, ${fmt(PLUS.photos)} bilder).</p></div>` : ""}
     ${isAdmin() ? `<div class="card"><h2>Användare</h2><p class="muted">Alla hushåll och användare, och vilka funktioner de använder. Bara du ser det här.</p><div class="ask"><button class="btn-soft" type="button" data-act="open-admin">Visa översikten</button></div></div>` : ""}
@@ -9792,6 +9806,14 @@ const ACTIONS = {
     carSheet(true, sections.length ? sections : ["basic"]);
   },
   plus(el) { if (el?.dataset?.f) plusUpsell(el.dataset.f); else plusSheet(); },
+  "beta-toggle"(el) {
+    const on = new Set(betaOn());
+    if (el.checked) on.add(el.value); else on.delete(el.value);
+    pref.set("beta", [...on].join(","));
+    render();
+    const name = BETA.find((x) => x.k === el.value)?.t || "Beta";
+    showToast(`${name} är ${el.checked ? "påslaget" : "avstängt"}`);
+  },
   "test-mode"(el) {
     pref.set("testMode", el.value);
     pref.set("plusTip." + S.hid, "");
