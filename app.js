@@ -571,7 +571,9 @@ const testMode = () => (S.user && isAdmin() ? pref.get("testMode") || "" : "");
 // Beta: nyheter som bara administratören kan slå på, under Inställningar → Admin. Gäller bara på den här enheten.
 // Lägg till en rad här ({ k: "nyckel", t: "Namn", d: "Vad som är nytt" }) och skriv beta("nyckel") runt den nya koden.
 // När nyheten släpps till alla: ta bort raden och villkoret. I testläget är allt i beta avstängt, som för andra.
-const BETA = [];
+const BETA = [
+  { k: "parkerad", t: "Här står bilen", d: "En rad under bilen på Översikt visar var den parkerades senast. Tryck för att hitta dit." },
+];
 const betaOn = () => {
   if (!S.user || !isAdmin() || testMode()) return [];
   const on = (pref.get("beta") || "").split(",");
@@ -4194,6 +4196,7 @@ function viewOverview() {
       </button>
       ${fuelGauge(c)}
     </div>
+    ${parkRow(c)}
   </article>`);
 
 
@@ -5298,7 +5301,7 @@ function viewSettings(sec = "") {
 `,
     // Tema och språk på samma sida, och kontot med dina uppgifter och papperskorgen (syns när något är borttaget).
     tema: () => pages0.tema() + pages0.sprak(),
-    sidor: () => cardsSettingsCard(S.cardsView || "oversikt"),
+    sidor: () => cardsSettingsCard(S.cardsView || "oversikt") + parkSwitchCard(),
     genvagar: () => shortcutsCard(),
     konto: () => pages0.konto() + pages0.uppgifter() + trashCard() + footer,
     admin: () => pages0.admin(),
@@ -6441,6 +6444,45 @@ function placeAt(loc) {
 const kindFromPlaces = (...ps) => (ps.some((p) => p?.kind === "tjanst") ? "tjanst" : ps.some((p) => p?.kind === "privat") ? "privat" : null);
 const placeByName = (name) => { const n = String(name || "").trim().toLowerCase(); return n ? S.places.find((p) => String(p.name).toLowerCase() === n) || null : null; };
 const PLACE_KINDS = { "": "Inget förslag", tjanst: "Tjänst", privat: "Privat" };
+
+/* Här står bilen (beta). Platsen räknas fram från den senaste resans slut, så inget extra sparas för den.
+   Den som inte loggar resor sparar platsen själv (parked på bilen). Det senaste av de två gäller. */
+function tripEndMs(t) {
+  // En resa som loggas i efterhand får dagens klockslag, men gäller dagen i datumet.
+  const at = tsMs(t.endedAt || t.startedAt);
+  const day = parseDate(t.date)?.getTime();
+  return at && (!day || at < day + 2 * 864e5) ? at : day || at || 0;
+}
+function parkedSpot(c) {
+  const last = S.trips.filter((t) => t.carId === c.id && t.odoEnd != null)
+    .map((t) => ({ t, at: tripEndMs(t) })).sort((a, b) => b.at - a.at)[0];
+  const own = c.parked;
+  if (own && tsMs(own.at) >= (last?.at || 0)) return okLoc(own) ? { lat: own.lat, lon: own.lon, name: placeAt(own)?.name || own.addr || "", at: tsMs(own.at) } : null;
+  // Slutade den senaste resan utan position vet appen inte var bilen står: hellre inget än en gammal plats.
+  const loc = okLoc(last?.t.endLoc);
+  return loc ? { lat: loc.lat, lon: loc.lon, name: placeAt(loc)?.name || last.t.to || "", at: last.at } : null;
+}
+function parkRow(c) {
+  if (!beta("parkerad") || c.parkOff) return "";
+  // Bilen är ute och kör.
+  if (openTrip() || S.autoStatus?.driving) return "";
+  const p = parkedSpot(c);
+  const more = `<button class="icon-btn sm park-more" type="button" data-act="park-menu" aria-label="Fler val för var bilen står">${icon("sliders", 18)}</button>`;
+  return p
+    ? `<div class="park-row"><button class="park-main" type="button" data-act="park-map">${icon("pin", 20)}<span><b>Här står bilen</b><small>${p.name ? `<span data-notr>${esc(p.name)}</span> · ` : ""}${esc(timeAgo(p.at))}</small></span></button>${more}</div>`
+    : `<div class="park-row"><button class="park-main" type="button" data-act="park-save">${icon("pin", 20)}<span><b>Spara var bilen står</b><small>Så hittar ni tillbaka till den</small></span></button>${more}</div>`;
+}
+function setParked(c, parked, text) {
+  const before = c.parked || null;
+  const put = (v) => { c.parked = v; updateDoc(ref("cars", c.id), { parked: v }).catch(onWriteError); render(); };
+  put(parked);
+  showToast(text, 6000, () => put(before));
+}
+const parkSwitchCard = () => {
+  const c = car();
+  return beta("parkerad") && c ? `<div class="card"><h2>Här står bilen</h2><p class="muted">Visar på Översikt var bilen parkerades senast. Gäller alla i hushållet.</p>
+    <div class="checks" style="margin-top:12px"><label class="check"><input type="checkbox" data-act="park-switch"${c.parkOff ? "" : " checked"}> Visa var bilen står</label></div></div>` : "";
+};
 
 // Telefonen får platserna, så att notisen efter en automatisk resa kan skriva "Hem → Kontoret".
 let placesSent = "";
@@ -9806,6 +9848,55 @@ const ACTIONS = {
     carSheet(true, sections.length ? sections : ["basic"]);
   },
   plus(el) { if (el?.dataset?.f) plusUpsell(el.dataset.f); else plusSheet(); },
+  // Här står bilen: vägen dit till fots, till exakta koordinater.
+  "park-map"() {
+    const p = parkedSpot(car());
+    if (!p) return;
+    const to = `${p.lat},${p.lon}`;
+    mapChoiceDialog("Här står bilen", p.name,
+      `https://maps.apple.com/directions?${new URLSearchParams({ destination: to, mode: "walking" })}`,
+      `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}&travelmode=walking`);
+  },
+  async "park-save"() {
+    const c = car();
+    closeSheet();
+    showToast("Hämtar platsen…", 12000);
+    const loc = await freshTripPosition();
+    if (!loc) return showToast("Platsen gick inte att hämta. Kolla att appen får använda din plats.", 6000);
+    const parked = { lat: loc.lat, lon: loc.lon, addr: "", at: Date.now(), by: uid() };
+    setParked(c, parked, "Platsen är sparad");
+    if (placeAt(loc)) return;
+    const addr = await reverseAddress(loc.lat, loc.lon).catch(() => "");
+    // Bara om platsen inte har ångrats eller sparats om under tiden.
+    const now = S.cars.find((x) => x.id === c.id);
+    if (!addr || now?.parked?.at !== parked.at) return;
+    now.parked = { ...parked, addr };
+    updateDoc(ref("cars", c.id), { parked: now.parked }).catch(onWriteError);
+    render();
+  },
+  "park-menu"() {
+    const row = (act, ic, t, d) => `<button class="dl as-btn" type="button" data-act="${act}"><span class="dl-ic">${icon(ic, 20)}</span><span><span class="dl-t">${t}</span><span class="dl-s">${d}</span></span></button>`;
+    openSheet("Var bilen står", `<div class="rows">
+      ${row("park-save", "pin", "Bilen står där jag är nu", "Sparar platsen för alla i hushållet")}
+      ${parkedSpot(car()) ? row("park-forget", "close", "Glöm platsen", "Visas igen efter nästa resa") : ""}
+      ${row("park-off", "eye-off", "Visa inte var bilen står", "Gäller alla i hushållet")}
+    </div><p class="hint" style="margin-top:12px">Platsen hämtas från slutet på den senaste resan. Resorna i körjournalen påverkas inte.</p>`);
+  },
+  "park-forget"() { closeSheet(); setParked(car(), { at: Date.now(), by: uid() }, "Platsen är borttagen"); },
+  "park-off"() {
+    const c = car();
+    closeSheet();
+    c.parkOff = true;
+    updateDoc(ref("cars", c.id), { parkOff: true }).catch(onWriteError);
+    render();
+    showToast("Avstängt. Du slår på det igen under Anpassa sidorna.", 6000);
+  },
+  "park-switch"(el) {
+    const c = car();
+    c.parkOff = !el.checked;
+    updateDoc(ref("cars", c.id), { parkOff: c.parkOff }).catch(onWriteError);
+    render();
+  },
   "beta-toggle"(el) {
     const on = new Set(betaOn());
     if (el.checked) on.add(el.value); else on.delete(el.value);
