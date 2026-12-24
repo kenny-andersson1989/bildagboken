@@ -2405,3 +2405,12 @@ form[data-form="create-house"] > .req-note, form[data-form="join-house"] > .req-
 .beta-list .check small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
 .beta-pill { position: relative; vertical-align: middle; margin-left: 4px; padding: 3px 9px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 700 11px/1.3 var(--f-body); letter-spacing: .02em; cursor: pointer; }
 .beta-pill::after { content: ""; position: absolute; inset: -12px -6px; }
+
+/* Här står bilen: raden under bilen på Översikt */
+.park-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-right: 8px; background: var(--glass-strong); border-radius: 16px; }
+.park-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 11px 0 11px 12px; border: 0; background: none; text-align: left; cursor: pointer; }
+.park-main > svg { flex: none; color: var(--accent-text); }
+.park-main > span { min-width: 0; }
+.park-main b { display: block; font-size: 15px; }
+.park-main small { display: block; font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.park-more { border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; color: var(--ink-3); }
